@@ -12,6 +12,8 @@ menjalankan, menguji, atau mengembangkan sistem ini paham alurnya tanpa harus be
 
 ## 1. Istilah (Glosarium)
 
+> Versi di aplikasi: menu **Panduan Penggunaan → Istilah & status** (sumber: `app/Support/Glossary.php`, ada kolom pencarian). Ubah keduanya bersamaan. Daftar status lengkap ada di bagian 6 dan 7.
+
 | Istilah | Arti | Contoh kode |
 |---|---|---|
 | **Unit** | Ruangan/instalasi pemilik alat. Ada dua jenis yang alurnya sedikit berbeda: **IBS** (Instalasi Bedah Sentral / kamar operasi) dan **unit lain** (rawat inap, IGD, ICU, poli). | — |
@@ -31,6 +33,20 @@ menjalankan, menguji, atau mengembangkan sistem ini paham alurnya tanpa harus be
 | **Serah terima** | Dokumen pengantaran paket steril dari CSSD ke unit. | `PU-...` |
 | **Ganti barcode** | Beberapa paket lama digabung jadi satu paket baru (mis. alat lepasan dirakit jadi set). Paket lama ditandai "Barcode Diganti" dan tetap tertaut ke paket baru. | — |
 | **Jejak audit** | Catatan permanen tiap perpindahan status: dari, ke, siapa, kapan, metode input. Tidak bisa diubah atau dihapus. | — |
+| **CSSD** | Central Sterile Supply Department — instalasi yang mencuci, mengemas, mensterilkan, dan mengantar alat medis. | — |
+| **Lokasi pengambilan** | Tempat alat kotor diletakkan di unit. Daftarnya diatur Admin; unit bisa mengusulkan lokasi baru lewat form order. | — |
+| **Stok unit** | Paket steril yang sedang dipegang unit (`Diterima Unit` / `Sedang Dipakai`). | — |
+| **Sensitivitas bahan** | Ketahanan alat terhadap panas & air. Menentukan cara cuci, cara kering, dan metode sterilisasi default. | — |
+| **Pemindahan massal** | Tombol di Dashboard CSSD untuk memindahkan semua paket di satu tahap zona kotor sekaligus (label belum ditempel). | — |
+| **Stasiun Scan** | Halaman untuk memindahkan paket ke tahap berikutnya dengan scan label QR (kamera HP atau scanner). | — |
+| **Checklist QC** | Cek mutu di titik penerimaan, dekontaminasi, pengemasan, dan steril. Gagal = paket kembali ke tahap sebelumnya. | — |
+| **Scan Terima** | Unit scan label tiap paket saat diantar; serah terima selesai otomatis begitu semua paketnya discan. | — |
+| **Koreksi Admin** | Perubahan status manual oleh Admin (salah scan, hilang, rusak). Wajib beralasan, tercatat permanen. | — |
+| **Metode sterilisasi** | **Autoclave** (uap panas, pouch kertas-plastik), **Plasma H2O2** (suhu rendah, Tyvek), **EO** (gas, Tyvek). Default diatur Admin per alat/set; bisa diganti per paket sebelum masuk mesin. | — |
+| **Mesin sterilisasi** | Mesin fisik di CSSD. Satu mesin hanya boleh punya satu siklus berjalan. | — |
+| **Indikator kimia / biologi (BI)** | Kimia: tinta yang berubah warna bila kondisi steril tercapai. Biologi: uji spora, hasilnya bisa keluar belakangan. | — |
+| **Recall** | Penarikan semua paket satu siklus bila indikatornya gagal. Paket di CSSD kembali ke Pengemasan; unit pemegang paket diberi notifikasi. | — |
+| **FEFO** | First Expired, First Out — yang ED-nya paling dekat keluar/dipakai/dikirim balik duluan. | — |
 
 ---
 

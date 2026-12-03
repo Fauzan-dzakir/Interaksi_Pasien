@@ -1,225 +1,276 @@
 <div>
-    {{-- Hero — gradasi warna brand, judul besar + subjudul, senada konsep "Guides"
-         ala Embroker tapi pakai warna teal aplikasi ini. --}}
     <div class="rounded-2xl bg-linear-to-br from-teal-600 to-teal-800 px-6 py-10 text-white sm:px-10 sm:py-14">
         <h1 class="text-2xl font-bold sm:text-3xl">Panduan Penggunaan</h1>
         <p class="mt-2 max-w-xl text-sm text-teal-50 sm:text-base">
-            Penjelasan singkat tiap fitur sesuai peran Anda — supaya tidak perlu bertanya manual/WA tim IT
-            untuk hal-hal dasar alur kerja sistem ini.
+            Alur kerja, istilah, dan langkah tiap menu sesuai peran Anda — supaya tidak perlu bertanya
+            manual ke tim IT untuk hal-hal dasar.
         </p>
+        <div class="mt-5 flex flex-wrap gap-2 text-sm">
+            <a href="#alur" class="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Alur singkat</a>
+            <a href="#istilah" class="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Istilah &amp; status</a>
+            @if (in_array('admin', $sections))
+                <a href="#peran-admin" class="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Admin</a>
+            @endif
+            @if (in_array('cssd', $sections))
+                <a href="#peran-cssd" class="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Petugas CSSD</a>
+            @endif
+            @if (in_array('unit', $sections))
+                <a href="#peran-unit" class="rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Unit / IBS</a>
+            @endif
+        </div>
     </div>
 
-    <div class="mt-5 card border-sky-200 bg-sky-50/60 p-5">
-        <h2 class="text-sm font-semibold text-sky-900">Istilah kode yang sering membingungkan</h2>
-        <dl class="mt-2 space-y-1.5 text-sm text-sky-800">
-            <div><strong class="font-mono">DO-...</strong> — nomor <em>Order</em>, dibuat unit saat mengirim alat kotor ke CSSD.</div>
-            <div><strong class="font-mono">CSSD-...</strong> — kode satu <strong>paket</strong> — satu set atau satu alat lepasan yang dilacak dengan satu label QR fisik. Paket berlaku untuk satu siklus; saat alat dikirim balik ke CSSD, alat itu didata sebagai paket baru.</div>
-            <div><strong class="font-mono">PU-...</strong> — nomor <em>serah terima</em> (Pickup), dibuat CSSD saat menyerahkan alat steril ke unit. Ini yang muncul di notifikasi "alat steril dikirim ke unit". Cari nomor ini di menu <strong>Distribusi → Riwayat Distribusi</strong> (CSSD) atau <strong>Penerimaan</strong> (unit).</div>
-            <div><strong class="font-mono">LD-...</strong> — nomor <em>siklus mesin</em> sterilisasi (satu kali mesin dijalankan). Tercatat di tiap paket yang ikut, supaya bila indikator siklus gagal paketnya bisa ditarik.</div>
-        </dl>
+    {{-- ================= ALUR SINGKAT ================= --}}
+    <div id="alur" class="card mt-5 scroll-mt-4 p-5">
+        <h2 class="text-sm font-semibold text-slate-900">Alur singkat satu putaran alat</h2>
+        <ol class="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2 lg:grid-cols-5">
+            @foreach ([
+                ['Unit', 'Buat order: nama alat + jumlah + foto. IBS selalu dijemput.'],
+                ['CSSD', 'Jemput/terima alat kotor, hitung fisik → paket baru dibuat.'],
+                ['CSSD', 'Cuci, keringkan, cek kebersihan (zona kotor).'],
+                ['CSSD', 'Kemas, cetak & tempel label, antre mesin.'],
+                ['CSSD', 'Masuk siklus mesin → tanggal steril & ED tercatat.'],
+                ['CSSD', 'Mesin selesai: isi hasil indikator. Gagal = recall.'],
+                ['CSSD', 'Cek label steril → simpan di gudang steril.'],
+                ['CSSD', 'Distribusi: antar ke unit (nomor PU-...).'],
+                ['Unit', 'Scan Terima tiap paket saat tiba.'],
+                ['Unit', 'Pakai (opsional scan pemakaian) → kirim balik lewat order baru.'],
+            ] as $i => [$who, $what])
+                <li class="flex gap-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-semibold text-white">{{ $i + 1 }}</span>
+                    <span><span class="block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $who }}</span>{{ $what }}</span>
+                </li>
+            @endforeach
+        </ol>
     </div>
 
-    {{-- Hanya panduan sesuai peran akun yang login yang ditampilkan — akun unit
-         tidak perlu melihat panduan Admin/CSSD yang tidak relevan untuk mereka. --}}
+    {{-- ================= ISTILAH ================= --}}
+    <div id="istilah" class="card mt-5 scroll-mt-4 p-5" x-data="{ q: '' }">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-sm font-semibold text-slate-900">Istilah &amp; status</h2>
+            <input x-model="q" type="search" placeholder="Cari istilah, mis. ED, recall, PU-…" class="field-input sm:max-w-xs">
+        </div>
+
+        @foreach ($glossary as $group => $terms)
+            <div class="mt-5" x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+                <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $group }}</h3>
+                <dl class="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+                    @foreach ($terms as $t)
+                        <div class="grid gap-1 px-4 py-2.5 sm:grid-cols-[14rem_1fr]"
+                             x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+                            <dt class="text-sm font-medium text-slate-900">
+                                {{ $t['term'] }}
+                                @isset($t['code'])
+                                    <span class="block font-mono text-xs font-normal text-slate-500">{{ $t['code'] }}</span>
+                                @endisset
+                            </dt>
+                            <dd class="text-sm text-slate-700">{{ $t['meaning'] }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        @endforeach
+
+        <div class="mt-5" x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Status paket (urut alur)</h3>
+            <dl class="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+                @foreach ($packageStatuses as $row)
+                    <div class="grid items-center gap-1 px-4 py-2 sm:grid-cols-[14rem_1fr]"
+                         x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+                        <dt><x-state-pill :state="$row['status']" /></dt>
+                        <dd class="text-sm text-slate-700">{{ $row['note'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+
+        <div class="mt-5" x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Status order</h3>
+            <dl class="divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+                @foreach ($orderStatuses as $row)
+                    <div class="grid items-center gap-1 px-4 py-2 sm:grid-cols-[14rem_1fr]"
+                         x-show="!q || $el.textContent.toLowerCase().includes(q.toLowerCase())">
+                        <dt><x-state-pill :state="$row['status']" /></dt>
+                        <dd class="text-sm text-slate-700">{{ $row['note'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    </div>
 
     {{-- ================= ADMIN ================= --}}
-    @if ($role === \App\Enums\UserRole::Admin)
-        @php
-            $topics = [
-                ['id' => 'admin-master', 'icon' => '🗂️', 'title' => 'Master Data'],
-                ['id' => 'admin-set', 'icon' => '🧰', 'title' => 'Set Alat'],
-                ['id' => 'admin-user', 'icon' => '👤', 'title' => 'Pengguna'],
-                ['id' => 'admin-audit', 'icon' => '🔍', 'title' => 'Telusur Alat (Audit)'],
-                ['id' => 'admin-override', 'icon' => '🛠️', 'title' => 'Koreksi Admin'],
-            ];
-        @endphp
+    @if (in_array('admin', $sections))
+        <h2 id="peran-admin" class="mb-1 mt-10 scroll-mt-4 text-lg font-semibold text-slate-900">Untuk Admin</h2>
+        <p class="text-sm text-slate-500">Admin juga bisa membaca panduan Petugas CSSD dan Unit di bawah, untuk melatih staf.</p>
 
-        <p class="mb-3 mt-6 text-sm font-semibold text-slate-900">Untuk Admin — pilih topik</p>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ($topics as $t)
-                <a href="#{{ $t['id'] }}" class="card flex items-center gap-3 p-4 transition hover:border-teal-300 hover:shadow">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xl">{{ $t['icon'] }}</span>
-                    <span class="text-sm font-medium text-slate-800">{{ $t['title'] }}</span>
-                </a>
-            @endforeach
-        </div>
+        <x-guide-topic id="admin-master" icon="🗂️" title="1. Master Data: Unit & Katalog Alat">
+            <p>Data master <strong>tidak pernah dihapus</strong>, hanya dinonaktifkan, supaya riwayat lama tetap terbaca saat audit.</p>
+            <p>Di <strong>Katalog Alat</strong> isi untuk tiap alat:</p>
+            <ul>
+                <li><strong>Sensitivitas bahan</strong> — menentukan cara cuci & kering.</li>
+                <li><strong>Metode sterilisasi default</strong> — Autoclave, Plasma H2O2, atau EO. ED dihitung dari metode ini (Autoclave & Plasma 6 bulan, EO 12 bulan).</li>
+            </ul>
+        </x-guide-topic>
 
-        <div id="admin-master" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🗂️ Master Data</div>
-            <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                <p>Menu kiri: Unit, Katalog Alat, Set Alat, Lokasi Pengambilan.</p>
-                <p>Data di sini <strong>tidak pernah benar-benar dihapus</strong> — hanya bisa dinonaktifkan. Ini disengaja, supaya riwayat order/alat lama yang menunjuk ke data tersebut tetap bisa dibaca saat audit. Kalau alat/unit sudah tidak dipakai, nonaktifkan saja, jangan minta dihapus dari database.</p>
-                <p>Di <strong>Katalog Alat</strong> juga ada "Sensitivitas Bahan" (tahan panas&air / sensitif panas / sensitif panas&air) dan "Metode Sterilisasi Default" (Autoclave/Plasma H2O2/Gas EO) — pastikan tiap alat sudah diberi metode yang benar, karena sistem menghitung masa kedaluwarsa steril otomatis dari sini (Autoclave & Plasma H2O2: 6 bulan, Gas EO: 12 bulan).</p>
-            </div>
-        </div>
+        <x-guide-topic id="admin-set" icon="🧰" title="2. Set Alat">
+            <p>Atur isi tiap set (alat + jumlah). Susunan ini dipakai untuk checklist kelengkapan saat CSSD mendata dan saat unit menandai pemakaian sebagian isi set.</p>
+            <p>Isi juga <strong>Metode Sterilisasi Default</strong> set. Kosong = Autoclave. Untuk set yang berisi alat tidak tahan panas, pilih Plasma/EO.</p>
+        </x-guide-topic>
 
-        <div id="admin-set" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🧰 Set Alat</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Menentukan isi satu set (mis. "Set Bedah Minor" = 1 Gunting Mayo + 2 Klem Kocher + ...). Susunan ini dipakai otomatis oleh CSSD saat checklist kelengkapan set di pendataan, dan oleh unit saat menandai per-alat mana yang dipakai. Kalau susunan set di sini salah, checklist di kedua tempat itu ikut salah — cek dulu di sini kalau ada laporan checklist aneh.</p>
-            </div>
-        </div>
+        <x-guide-topic id="admin-location" icon="📍" title="3. Lokasi Pengambilan">
+            <p>Daftar tempat alat kotor diletakkan di tiap unit (mis. "Ruang alat kotor OK 3"). Dipakai saat unit membuat order dan saat CSSD menjemput.</p>
+            <p>Kalau unit mengetik lokasi baru di form order, lokasi itu masuk sebagai <strong>permintaan</strong> di halaman ini. Setujui supaya muncul di pilihan berikutnya, atau tolak bila duplikat.</p>
+        </x-guide-topic>
 
-        <div id="admin-user" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">👤 Pengguna</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Tidak ada pendaftaran mandiri — semua akun dibuat Admin di sini. Password awal wajib diganti pengguna sendiri setelah login pertama.</p>
-            </div>
-        </div>
+        <x-guide-topic id="admin-machine" icon="♨️" title="4. Mesin & Siklus">
+            <ul>
+                <li>Sesuaikan daftar mesin dengan mesin asli CSSD: tambah mesin (nama + metode), nonaktifkan yang rusak/tidak dipakai.</li>
+                <li>Riwayat siklus bisa dibuka; tombol <strong>Koreksi</strong> untuk membetulkan catatan siklus. Koreksi ditandai nama & waktu.</li>
+                <li>Hasil lolos/gagal siklus <strong>tidak bisa diubah</strong> setelah disimpan, karena hasil gagal memicu recall.</li>
+            </ul>
+        </x-guide-topic>
 
-        <div id="admin-audit" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🔍 Telusur Alat (Audit)</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Cari satu kode label (CSSD-...), nama alat, zona, atau status untuk melihat seluruh riwayat perpindahannya — dipakai saat ada laporan alat hilang atau selisih hitung. Dropdown filternya bisa diketik untuk mencari cepat.</p>
-            </div>
-        </div>
+        <x-guide-topic id="admin-user" icon="👤" title="5. Pengguna">
+            <p>Tidak ada pendaftaran mandiri — semua akun dibuat Admin. Akun unit wajib dikaitkan ke unitnya. Password awal wajib diganti pengguna setelah login pertama.</p>
+        </x-guide-topic>
 
-        <div id="admin-override" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🛠️ Koreksi Admin</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Tombol ini ada di halaman detail tiap alat. Dipakai <strong>hanya</strong> untuk membetulkan salah scan petugas atau menandai alat hilang/tidak dipakai lagi — bukan jalur normal. Alasan koreksi wajib diisi dan tercatat permanen dengan tanda "Koreksi Admin" di riwayatnya. Kalau alat ditandai hilang/tidak dipakai lagi, unit asal otomatis dapat notifikasi dan status order ikut berubah jadi "Ada Kendala" supaya tidak terlihat seolah baik-baik saja.</p>
-            </div>
-        </div>
+        <x-guide-topic id="admin-audit" icon="🔍" title="6. Telusur Alat">
+            <p>Cari berdasarkan kode paket (<span class="font-mono">CSSD-...</span>), nama alat/set, nomor order (<span class="font-mono">DO-...</span>), atau nomor siklus (<span class="font-mono">LD-...</span>). Bisa difilter per unit, zona, status, dan tanggal.</p>
+            <p>Mencari nomor siklus menampilkan semua paket di siklus itu — dipakai saat recall.</p>
+        </x-guide-topic>
+
+        <x-guide-topic id="admin-override" icon="🛠️" title="7. Koreksi Admin">
+            <p>Ada di halaman detail paket. Hanya untuk membetulkan salah scan atau menandai paket <strong>hilang / tidak dipakai lagi</strong> — bukan jalur kerja normal.</p>
+            <p>Alasan wajib diisi dan tercatat permanen. Paket hilang/rusak membuat unit asal mendapat notifikasi dan status ordernya menjadi "Ada Kendala".</p>
+        </x-guide-topic>
+
+        <x-guide-topic id="admin-data" icon="🧹" title="8. Data & pembersihan otomatis">
+            <p>Order, paket, riwayat, dan siklus mesin <strong>tidak pernah dihapus</strong>. Setiap malam sistem hanya menghapus file foto dari order/paket yang sudah ditutup lebih dari 180 hari dan notifikasi terbaca lebih dari 90 hari. Penghapusan foto dicatat di riwayat order/paketnya.</p>
+        </x-guide-topic>
     @endif
 
     {{-- ================= CSSD ================= --}}
-    @if ($role === \App\Enums\UserRole::CssdStaff)
-        @php
-            $topics = [
-                ['id' => 'cssd-orders', 'icon' => '📦', 'title' => 'Order Masuk'],
-                ['id' => 'cssd-dashboard', 'icon' => '📊', 'title' => 'Dashboard & Pemindahan Massal'],
-                ['id' => 'cssd-scan', 'icon' => '📷', 'title' => 'Stasiun Scan'],
-                ['id' => 'cssd-cycle', 'icon' => '♨️', 'title' => 'Siklus Mesin Sterilisasi'],
-                ['id' => 'cssd-qc', 'icon' => '✅', 'title' => 'Checklist QC'],
-                ['id' => 'cssd-replace', 'icon' => '🔄', 'title' => 'Ganti Barcode'],
-                ['id' => 'cssd-distribution', 'icon' => '🚚', 'title' => 'Distribusi'],
-            ];
-        @endphp
+    @if (in_array('cssd', $sections))
+        <h2 id="peran-cssd" class="mb-1 mt-10 scroll-mt-4 text-lg font-semibold text-slate-900">Untuk Petugas CSSD</h2>
+        <p class="text-sm text-slate-500">Urutan topik mengikuti urutan kerja dari alat kotor sampai diantar.</p>
 
-        <p class="mb-3 mt-6 text-sm font-semibold text-slate-900">Untuk Petugas CSSD — pilih topik</p>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ($topics as $t)
-                <a href="#{{ $t['id'] }}" class="card flex items-center gap-3 p-4 transition hover:border-teal-300 hover:shadow">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xl">{{ $t['icon'] }}</span>
-                    <span class="text-sm font-medium text-slate-800">{{ $t['title'] }}</span>
-                </a>
-            @endforeach
-        </div>
+        <x-guide-topic id="cssd-orders" icon="📦" title="1. Order Masuk & Penjemputan">
+            <ul>
+                <li>Order <strong>CITO</strong> (merah) didahulukan.</li>
+                <li>Filter <strong>"Dijemput CSSD"</strong> = daftar jemputan hari ini. Lokasi tertulis di tiap order. Order IBS selalu dijemput.</li>
+                <li>Order "Diantar Petugas Unit" didata saat pengantarnya tiba di CSSD.</li>
+            </ul>
+        </x-guide-topic>
 
-        <div id="cssd-orders" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📦 1. Order Masuk</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Order berlabel <strong>CITO</strong> (merah) berarti mendesak — dahulukan. Order bertanda <strong>DIJEMPUT CSSD</strong> (selalu untuk IBS) berarti petugas CSSD datang ke lokasi yang tertulis di order — pakai filter "Dijemput CSSD" sebagai daftar jemputan. Klik <strong>"Data Sekarang"</strong> (tombol "Isi dari deklarasi unit" mengisi baris sesuai yang dideklarasikan unit, lalu koreksi sesuai hitungan fisik), hitung fisik isi kiriman (jumlah per jenis, bukan per barcode — alat kotor belum bisa dibedakan satu-satu), lalu catat per baris: pilih <strong>Per Set</strong> atau <strong>Per Barang</strong>. Untuk baris Per Set, muncul checklist isi set — centang tiap alat yang sesuai. Setelah "Simpan Pendataan", ID alat dibuat di sistem (barcode fisiknya baru ditempel nanti saat pengemasan) dan unit dapat notifikasi. Bisa juga filter daftar order berdasarkan <strong>Zona</strong> (Kotor/Bersih/Siap Distribusi) untuk lihat order mana yang alatnya ada di area tugas Anda.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-intake" icon="🧮" title="2. Pendataan">
+            <ol>
+                <li>Buka order → <strong>"Data Sekarang"</strong>.</li>
+                <li>Klik <strong>"Isi dari deklarasi unit"</strong> untuk mengisi baris awal, lalu <strong>koreksi sesuai hitung fisik</strong>. Lihat juga foto bukti unit.</li>
+                <li>Tiap baris: Per Set (centang isi set yang lengkap) atau Per Barang, plus jumlah. Jumlah N = N paket.</li>
+                <li><strong>"Simpan Pendataan"</strong>: paket baru dibuat, paket lama unit ditutup ("Dikirim Balik ke CSSD"), unit dapat notifikasi.</li>
+            </ol>
+        </x-guide-topic>
 
-        <div id="cssd-dashboard" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📊 2. Dashboard & Pemindahan Massal</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Kartu "Rincian per Tahap" menunjukkan jumlah alat di tiap tahap <strong>lintas semua order</strong>. Untuk tahap Diterima/Proses Cuci/Proses Kering (belum ada barcode fisik, jadi belum bisa discan satu-satu), ada tombol "Mulai Cuci" / "Cuci Selesai" / "Pengeringan Selesai" — satu klik memindahkan SEMUA alat di tahap itu sekaligus, cocok untuk satu bak cuci/rak pengering yang isinya campuran beberapa order. Untuk memproses satu order tertentu terpisah (mis. CITO), tombol yang sama juga ada di halaman detail order itu.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-dashboard" icon="📊" title="3. Zona kotor: pemindahan massal">
+            <p>Di zona kotor label belum ditempel, jadi paket dipindah <strong>per tahap sekaligus</strong>. Di Dashboard CSSD, kartu "Rincian per Tahap" punya tombol "Mulai Cuci", "Cuci Selesai", "Pengeringan Selesai" untuk semua order. Tombol yang sama ada di halaman order untuk memproses satu order terpisah (mis. CITO).</p>
+        </x-guide-topic>
 
-        <div id="cssd-scan" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📷 3. Stasiun Scan</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Dipakai begitu alat SUDAH ditempel barcode fisik (mulai tahap Pengemasan). Pilih tahap kerja di dropdown atas, lalu scan label QR (kamera HP via tombol "Buka Kamera", atau scanner fisik yang otomatis mengetik+Enter). Sistem menolak tegas kalau alat discan di tahap yang salah urutannya — itu bukan bug, itu supaya alat kotor tidak bisa "melompat" jadi steril tanpa lewat tahapnya.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-labels" icon="🖨️" title="4. Cetak Label">
+            <p>Menu <strong>Cetak Label</strong>: filter per order atau cari kode, lalu cetak. Label berisi QR, kode, nama alat, unit, metode, serta kolom tanggal steril & ED (terisi otomatis kalau paket sudah masuk mesin; kalau belum, tulis tangan saat masuk mesin). Tempel saat pengemasan.</p>
+        </x-guide-topic>
 
-        <div id="cssd-cycle" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">♨️ Siklus Mesin Sterilisasi</div>
-            <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                <p>Setelah dikemas, paket berstatus <strong>Menunggu Siklus Mesin</strong>. Metode sterilisasi tiap paket diambil dari master alat/set (bisa diganti di halaman detail paket sebelum masuk mesin, mis. set yang berisi alat tidak tahan panas).</p>
-                <p>Di menu <strong>Siklus Mesin</strong>: klik "Mulai Siklus" untuk satu mesin, lalu di Stasiun Scan tahap <strong>Sterilisasi</strong> pilih siklus itu dan scan paketnya. Paket hanya bisa masuk siklus dengan metode yang sama. Tanggal steril &amp; tanggal kedaluwarsa (ED) dicatat saat paket masuk mesin. Plasma/EO boleh ditunggu sampai paketnya cukup banyak, kecuali ada CITO — kartu antrean di atas halaman membantu memutuskan.</p>
-                <p>Setelah mesin selesai, klik "Mesin Selesai" dan isi suhu, tekanan, lama paparan, serta hasil indikator. Kalau ada indikator <strong>gagal</strong>, semua paket siklus itu otomatis ditarik kembali ke Pengemasan, dan unit yang terlanjur memegang paket dari siklus itu mendapat notifikasi "JANGAN DIPAKAI". Paket baru bisa discan "Cek Label Steril" setelah siklusnya diselesaikan.</p>
-                <p>Hasil <strong>indikator biologi</strong> biasanya keluar belakangan — catat lewat tombol "BI lolos" / "BI gagal" di Riwayat Siklus. BI gagal menarik semua paket siklus itu, termasuk yang sudah di gudang atau di unit. Untuk melihat paket satu siklus, cari nomor <span class="font-mono">LD-...</span> di Telusur Alat.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-scan" icon="📷" title="5. Stasiun Scan">
+            <p>Pilih tahap di dropdown, lalu scan label (kamera HP lewat "Buka Kamera", atau scanner yang otomatis mengetik + Enter). Scan di tahap yang salah urutan <strong>ditolak</strong> — itu disengaja.</p>
+            <ul>
+                @foreach ($stations as $station)
+                    <li><strong>{{ $station->label() }}</strong> — {{ $station->description() }}</li>
+                @endforeach
+            </ul>
+        </x-guide-topic>
 
-        <div id="cssd-qc" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">✅ 4. Checklist QC di halaman detail alat</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Buka detail satu alat (klik kode labelnya di mana pun), kalau statusnya persis di salah satu titik cek (Penerimaan/Dekontaminasi/Bersih-Packaging/Steril), muncul checklist QC di bagian atas. Kalau ada item "tidak sesuai", alat otomatis dikembalikan ke tahap sebelumnya yang relevan (beri catatan alasannya) dan unit asal dapat notifikasi.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-cycle" icon="♨️" title="6. Siklus Mesin Sterilisasi">
+            <ol>
+                <li>Paket yang sudah dikemas berstatus <strong>Menunggu Siklus Mesin</strong>. Kartu antrean di menu <strong>Siklus Mesin</strong> menunjukkan jumlahnya per metode (dan yang CITO). Plasma/EO boleh ditunggu sampai cukup banyak, kecuali CITO.</li>
+                <li>Klik <strong>"Mulai Siklus"</strong> untuk satu mesin.</li>
+                <li>Di Stasiun Scan tahap <strong>Sterilisasi</strong>, pilih siklus itu lalu scan paketnya. Metode paket harus sama dengan mesin. Tanggal steril & ED tercatat di sini.</li>
+                <li>Mesin selesai → <strong>"Mesin Selesai"</strong>: isi suhu, tekanan, lama paparan, indikator kimia, dan indikator biologi bila sudah ada.</li>
+                <li>Baru setelah itu paket bisa discan <strong>Cek Label Steril</strong>.</li>
+                <li>Hasil indikator biologi yang keluar belakangan dicatat lewat tombol <strong>"BI lolos / BI gagal"</strong> di Riwayat Siklus.</li>
+            </ol>
+            <p class="rounded-lg bg-red-50 p-3 text-red-800 ring-1 ring-red-200">Indikator <strong>gagal</strong> = <strong>recall</strong>: semua paket siklus itu kembali ke Pengemasan (termasuk yang sudah di gudang), dan unit yang terlanjur memegangnya mendapat notifikasi "JANGAN DIPAKAI".</p>
+            <p>Metode paket bisa diganti di halaman detail paket <strong>sebelum</strong> masuk mesin (mis. set berisi alat tidak tahan panas).</p>
+        </x-guide-topic>
 
-        <div id="cssd-replace" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🔄 5. Ganti Barcode</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Dipakai saat beberapa alat lepasan yang sudah bersih dirakit ulang jadi satu set baru — scan semua barcode lama, tentukan set/alat baru, dapat satu barcode baru. Barcode lama tidak hilang, ditandai "Barcode Diganti" dan tetap tertaut untuk riwayat.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-qc" icon="✅" title="7. Checklist QC">
+            <p>Buka detail paket (klik kodenya di mana pun). Bila statusnya di titik cek (Penerimaan, Dekontaminasi, Bersih/Packaging, Steril), checklist muncul di atas. Item "tidak sesuai" mengembalikan paket ke tahap sebelumnya, wajib diberi catatan, dan unit asal dapat notifikasi.</p>
+        </x-guide-topic>
 
-        <div id="cssd-distribution" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🚚 6. Distribusi</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Semua alat steril <strong>diantar CSSD</strong> ke unit. Pilih unit tujuan, centang alat steril yang akan diantar, klik "Serahkan Alat" — ini membuat nomor <strong>PU-...</strong> dan unit langsung dapat notifikasi. Unit mengonfirmasi dengan scan label tiap paket (atau tombol "Diterima"). Kalau ada yang menanyakan nomor "PU-..." dari notifikasi tapi sudah tidak muncul di "Menunggu Konfirmasi", cari di kotak pencarian pada card <strong>Riwayat Distribusi</strong> di bawahnya.</p>
-            </div>
-        </div>
+        <x-guide-topic id="cssd-replace" icon="🔄" title="8. Ganti Barcode">
+            <p>Untuk merakit beberapa paket bersih jadi satu paket baru (mis. alat lepasan jadi satu set). Hanya untuk paket yang sudah lolos cek kebersihan dan belum dikemas. Barcode lama ditandai "Barcode Diganti" dan tetap tertaut di riwayat.</p>
+        </x-guide-topic>
+
+        <x-guide-topic id="cssd-distribution" icon="🚚" title="9. Distribusi">
+            <ol>
+                <li>Pilih unit tujuan, centang paket steril, klik <strong>"Serahkan Alat"</strong> → nomor <span class="font-mono">PU-...</span> dibuat, unit dapat notifikasi.</li>
+                <li>Antar ke unit. Unit scan label tiap paket; serah terima selesai otomatis.</li>
+            </ol>
+            <p>Paket <strong>kedaluwarsa</strong> tidak bisa diantar — tampil terpisah dengan tombol sterilisasi ulang. Nomor PU lama bisa dicari di Riwayat Distribusi.</p>
+        </x-guide-topic>
+
+        <x-guide-topic id="cssd-audit" icon="🔍" title="10. Telusur Alat">
+            <p>Cari kode paket, nama alat, nomor order, atau nomor siklus <span class="font-mono">LD-...</span> untuk melihat posisi dan riwayat lengkap paket.</p>
+        </x-guide-topic>
     @endif
 
     {{-- ================= UNIT / IBS ================= --}}
-    @if ($role === \App\Enums\UserRole::Nakes)
-        @php
-            $topics = [
-                ['id' => 'unit-inventory', 'icon' => '📋', 'title' => 'Pendataan Alat di Unit'],
-                ['id' => 'unit-order', 'icon' => '📝', 'title' => 'Buat Order'],
-                ['id' => 'unit-orders', 'icon' => '📄', 'title' => 'Order Saya'],
-                ['id' => 'unit-pickup', 'icon' => '📥', 'title' => 'Penerimaan'],
-                ['id' => 'unit-notif', 'icon' => '🔔', 'title' => 'Notifikasi'],
-            ];
-        @endphp
+    @if (in_array('unit', $sections))
+        <h2 id="peran-unit" class="mb-1 mt-10 scroll-mt-4 text-lg font-semibold text-slate-900">Untuk Unit / IBS (Dokter, Perawat, Nakes)</h2>
+        <p class="text-sm text-slate-500">Urutan topik mengikuti urutan kerja di unit.</p>
 
-        <p class="mb-3 mt-6 text-sm font-semibold text-slate-900">Untuk Unit / IBS (Dokter, Perawat, Nakes) — pilih topik</p>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ($topics as $t)
-                <a href="#{{ $t['id'] }}" class="card flex items-center gap-3 p-4 transition hover:border-teal-300 hover:shadow">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-xl">{{ $t['icon'] }}</span>
-                    <span class="text-sm font-medium text-slate-800">{{ $t['title'] }}</span>
-                </a>
-            @endforeach
-        </div>
+        <x-guide-topic id="unit-dashboard" icon="🏠" title="1. Dashboard">
+            <p>Ringkasan posisi alat unit Anda per zona dan order yang masih berjalan. Banner <strong>hijau</strong> = ada alat steril sedang diantar (buka Penerimaan). Banner <strong>merah</strong> = ada paket di unit yang sudah kedaluwarsa — jangan dipakai, kirim balik ke CSSD.</p>
+        </x-guide-topic>
 
-        <div id="unit-inventory" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📋 1. Pendataan Alat di Unit</div>
-            <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                <p>Daftar di halaman ini adalah paket steril yang ada di unit Anda (sudah diterima dari CSSD, belum dipakai), lengkap dengan <strong>tanggal kedaluwarsa (ED)</strong>. Paket yang ED-nya lewat ditandai merah — jangan dipakai, kirim balik ke CSSD. Menandai pemakaian di sini <strong>opsional</strong> tapi disarankan, sebaiknya saat paket dibuka selagi labelnya masih ada.</p>
-                <p>Alat lepasan (<strong>Per Barang</strong>): tinggal klik "Tandai Dipakai".</p>
-                <p>Alat dalam <strong>Set</strong>: centang satu per satu isi set yang dipakai, lalu tekan tombol hijau <strong>"Konfirmasi Pemakaian"</strong> di bawahnya. Set baru berpindah status setelah tombol ini ditekan — jadi aman untuk mencentang beberapa alat dulu sebelum konfirmasi, set-nya tidak akan hilang dari daftar sebelum Anda menekan tombol.</p>
-                <p>Alat yang sudah dikonfirmasi dipakai hilang dari daftar ini. Saat Buat Order Anda cukup mengisi nama alat + jumlah; sistem mendahulukan paket yang sudah ditandai dipakai di sini.</p>
-            </div>
-        </div>
+        <x-guide-topic id="unit-pickup" icon="📥" title="2. Penerimaan (Scan Terima)">
+            <ol>
+                <li>Notifikasi "Alat steril dikirim ke unit" (nomor <span class="font-mono">PU-...</span>) muncul saat CSSD berangkat mengantar.</li>
+                <li>Saat alat tiba, buka <strong>Penerimaan</strong> dan <strong>scan label tiap paket</strong>. Atau klik "Diterima" untuk satu serah terima sekaligus.</li>
+                <li>Paket masuk stok unit dengan status "Diterima Unit".</li>
+            </ol>
+        </x-guide-topic>
 
-        <div id="unit-order" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📝 2. Buat Order (kirim alat kotor ke CSSD)</div>
-            <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                                <p><strong>Cara serah:</strong> IBS selalu <em>Dijemput CSSD</em> — cukup buat order, taruh alat kotor di lokasi yang dipilih, petugas CSSD datang dan mendata ulang di sana. Unit lain boleh memilih <em>Diantar Petugas Unit</em> (wajib isi nama pengantar) atau <em>Dijemput CSSD</em> (wajib isi lokasi).</p>
-                <p><strong>Deklarasi wajib:</strong> cukup pilih nama set/alat dan isi jumlahnya — tidak perlu memilih paket satu per satu, karena label sudah terbuang bersama bungkus steril. Di pilihan tampil "stok di unit" sebagai bantuan.</p>
-                <p>Isi form: jam kirim/siap dijemput, jumlah box, dan <strong>foto kondisi alat wajib diisi</strong> minimal 1 foto (foto yang salah/blur bisa dihapus sebelum dikirim). Kalau CITO, isi jam kebutuhan saja (tanpa tanggal) — sistem otomatis pakai hari ini atau besok tergantung jam berapa sekarang.</p>
-                <p>Sistem otomatis memilih paket unit Anda yang ikut dikirim: yang sudah ditandai dipakai dulu, lalu yang tanggal kedaluwarsanya paling dekat. Saat CSSD selesai mendata, paket-paket itu ditutup ("Dikirim Balik ke CSSD") dan alatnya didata sebagai paket baru.</p>
-            </div>
-        </div>
+        <x-guide-topic id="unit-inventory" icon="📋" title="3. Pendataan Alat di Unit (opsional)">
+            <p>Daftar paket steril di unit Anda, lengkap dengan <strong>ED</strong> (merah = kedaluwarsa, kuning = ≤30 hari).</p>
+            <p>Menandai pemakaian <strong>tidak wajib</strong>, tapi disarankan saat bungkus dibuka — selagi labelnya masih ada:</p>
+            <ul>
+                <li>Scan label → paket "Sedang Dipakai". Untuk set, scan = seluruh isi set dipakai.</li>
+                <li>Set dipakai sebagian: centang isi yang dipakai → <strong>"Konfirmasi Pemakaian"</strong>.</li>
+                <li>Paket kedaluwarsa tidak bisa ditandai dipakai.</li>
+            </ul>
+        </x-guide-topic>
 
-        <div id="unit-orders" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📄 3. Order Saya</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Pantau status tiap order yang pernah dikirim. Rincian alat (per set/per barang) baru muncul setelah CSSD selesai mendata — sebelum itu hanya terlihat statusnya saja.</p>
-            </div>
-        </div>
+        <x-guide-topic id="unit-order" icon="📝" title="4. Buat Order (kirim alat kotor ke CSSD)">
+            <ol>
+                <li><strong>Cara serah</strong>: IBS otomatis "Dijemput CSSD". Unit lain pilih "Diantar Petugas Unit" (isi nama pengantar) atau "Dijemput CSSD".</li>
+                <li><strong>Deklarasi</strong>: pilih nama set/alat dan isi jumlahnya. "Stok di unit" tampil sebagai bantuan. Tidak perlu memilih paket satu per satu — labelnya sudah terbuang.</li>
+                <li>Isi jam kirim/siap dijemput, jumlah box, lokasi alat kotor, dan <strong>minimal 1 foto</strong> kondisi alat.</li>
+                <li>Mendesak? Centang <strong>CITO</strong> dan isi jam dibutuhkan (hari ini atau besok, otomatis).</li>
+                <li>Kirim. Bila dijemput, letakkan alat di lokasi yang dipilih.</li>
+            </ol>
+            <p>Sistem otomatis mengurangi stok unit Anda: yang sudah ditandai dipakai dulu, lalu yang ED-nya paling dekat. Paket-paket itu ditutup saat CSSD selesai mendata.</p>
+        </x-guide-topic>
 
-        <div id="unit-pickup" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📥 4. Penerimaan</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Saat notifikasi "alat steril dikirim ke unit (nomor serah terima PU-...)" muncul, petugas CSSD sedang mengantar. Saat alat tiba, <strong>scan label tiap paket</strong> di menu ini (atau klik <strong>"Diterima"</strong> untuk satu serah terima sekaligus). Serah terima otomatis selesai begitu semua paketnya discan. Setelah dikonfirmasi, alat masuk ke gudang internal unit — untuk menandai pemakaiannya nanti, buka menu <strong>Pendataan Alat di Unit</strong>.</p>
-            </div>
-        </div>
+        <x-guide-topic id="unit-orders" icon="📄" title="5. Order Saya">
+            <p>Pantau status order (lihat daftar Status order di atas). Rincian paket muncul setelah CSSD mendata. Order masih bisa <strong>dibatalkan</strong> (dengan alasan) selama belum didata CSSD.</p>
+        </x-guide-topic>
 
-        <div id="unit-notif" class="card mt-5 overflow-hidden scroll-mt-4">
-            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🔔 5. Notifikasi</div>
-            <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Ikon lonceng di pojok bawah sidebar. Ada beberapa jenis: "Pendataan CSSD selesai" (rincian order Anda sudah bisa dilihat), "Alat steril siap/dikirim" (perlu konfirmasi penerimaan), dan "Alat hilang/rusak/gagal uji" (alat dari order Anda perlu perhatian).</p>
-            </div>
-        </div>
+        <x-guide-topic id="unit-notif" icon="🔔" title="6. Notifikasi">
+            <ul>
+                <li><strong>Pendataan CSSD selesai</strong> — rincian order sudah bisa dilihat.</li>
+                <li><strong>Alat steril dikirim ke unit</strong> — siapkan Scan Terima.</li>
+                <li><strong>Alat hilang / rusak / gagal uji</strong> — paket dari order Anda perlu perhatian.</li>
+                <li><strong>JANGAN DIPAKAI — siklus sterilisasi gagal</strong> — pisahkan paket itu dan kirim balik ke CSSD.</li>
+            </ul>
+        </x-guide-topic>
     @endif
 </div>
