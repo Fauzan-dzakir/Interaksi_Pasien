@@ -20,7 +20,7 @@
                         </div>
 
                         <button wire:click="confirm({{ $pickup->id }})"
-                                wire:confirm="Konfirmasi bahwa {{ $pickup->itemBatches->count() }} alat pada {{ $pickup->pickup_number }} sudah Anda terima?"
+                                wire:confirm="Konfirmasi bahwa {{ $pickup->packages->count() }} alat pada {{ $pickup->pickup_number }} sudah Anda terima?"
                                 class="btn-primary shrink-0">
                             Diterima
                         </button>
@@ -32,11 +32,11 @@
                                 <tr><th>Kode Label</th><th>Alat / Set</th><th>Jumlah</th></tr>
                             </thead>
                             <tbody>
-                                @foreach ($pickup->itemBatches as $batch)
-                                    <tr wire:key="pb-{{ $batch->id }}">
-                                        <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
-                                        <td class="font-medium text-slate-900">{{ $batch->displayName() }}</td>
-                                        <td>{{ $batch->displayQuantity() }}</td>
+                                @foreach ($pickup->packages as $package)
+                                    <tr wire:key="pb-{{ $package->id }}">
+                                        <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
+                                        <td class="font-medium text-slate-900">{{ $package->displayName() }}</td>
+                                        <td>{{ $package->displayQuantity() }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -67,7 +67,7 @@
                             @forelse ($history as $row)
                                 <tr wire:key="hist-{{ $row->id }}">
                                     <td class="font-mono text-xs text-slate-600">{{ $row->pickup_number }}</td>
-                                    <td>{{ $row->item_batches_count }} alat</td>
+                                    <td>{{ $row->packages_count }} alat</td>
                                     <td>{{ $row->confirmed_at->format('d/m/Y H:i') }}</td>
                                     <td>{{ $row->confirmedBy?->name ?? '—' }}</td>
                                 </tr>

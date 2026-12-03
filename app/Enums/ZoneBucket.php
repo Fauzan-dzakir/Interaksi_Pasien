@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * Pengelompokan zona yang ditampilkan ke unit pengirim.
- * Dihitung dari status (lihat ItemBatchStatus::zone()), bukan disimpan di kolom,
+ * Dihitung dari status (lihat PackageStatus::zone()), bukan disimpan di kolom,
  * supaya hanya ada satu sumber kebenaran.
  */
 enum ZoneBucket: string
@@ -31,7 +31,7 @@ enum ZoneBucket: string
         return match ($this) {
             self::Dirty => 'Perendaman, pencucian, pengeringan',
             self::Clean => 'Pengemasan, pelabelan, sterilisasi',
-            self::ReadyForDistribution => 'Tersimpan & siap diambil unit',
+            self::ReadyForDistribution => 'Tersimpan & siap diantar ke unit',
             self::AtUnit => 'Sudah diambil / sedang dipakai unit',
             self::Closed => 'Barcode diganti, hilang, atau tidak dipakai lagi',
         };
@@ -54,12 +54,12 @@ enum ZoneBucket: string
         return [self::Dirty, self::Clean, self::ReadyForDistribution];
     }
 
-    /** @return array<int, ItemBatchStatus> Status yang termasuk zona ini. */
+    /** @return array<int, PackageStatus> Status yang termasuk zona ini. */
     public function statuses(): array
     {
         return array_values(array_filter(
-            ItemBatchStatus::cases(),
-            fn (ItemBatchStatus $s) => $s->zone() === $this,
+            PackageStatus::cases(),
+            fn (PackageStatus $s) => $s->zone() === $this,
         ));
     }
 }

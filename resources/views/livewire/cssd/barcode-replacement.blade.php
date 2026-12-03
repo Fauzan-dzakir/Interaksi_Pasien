@@ -26,16 +26,16 @@
                 @error('selectedIds') <p class="field-error">{{ $message }}</p> @enderror
 
                 <div class="mt-4">
-                    @forelse ($selected as $batch)
-                        <div wire:key="sel-{{ $batch->id }}"
+                    @forelse ($selected as $package)
+                        <div wire:key="sel-{{ $package->id }}"
                              class="mb-2 flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                             <div class="min-w-0">
-                                <div class="font-mono text-xs font-medium text-slate-700">{{ $batch->public_code }}</div>
+                                <div class="font-mono text-xs font-medium text-slate-700">{{ $package->public_code }}</div>
                                 <div class="truncate text-sm text-slate-600">
-                                    {{ $batch->displayName() }} · {{ $batch->displayQuantity() }} · {{ $batch->originUnit->code }}
+                                    {{ $package->displayName() }} · {{ $package->displayQuantity() }} · {{ $package->originUnit->code }}
                                 </div>
                             </div>
-                            <button wire:click="removeCode({{ $batch->id }})"
+                            <button wire:click="removeCode({{ $package->id }})"
                                     class="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-red-50 hover:text-red-600">
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>

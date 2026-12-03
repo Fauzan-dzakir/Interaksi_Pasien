@@ -3,9 +3,10 @@
 namespace App\Services;
 
 use App\Enums\DeliveryMethod;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
-use App\Models\ItemBatch;
+use App\Exceptions\InvalidTransitionException;
+use App\Models\Package;
 use App\Models\Pickup;
 use App\Models\User;
 use App\Notifications\ItemsReadyForPickup;
@@ -21,34 +22,34 @@ class PickupService
 {
     public function __construct(
         private readonly DocumentNumberGenerator $numbers,
-        private readonly ItemBatchTransitionService $transitions,
+        private readonly PackageTransitionService $transitions,
         private readonly DeliveryOrderService $orders,
     ) {}
 
     /**
-     * CSSD menyiapkan alat untuk satu unit: status berpindah ke "Siap Diambil"
+     * CSSD menyiapkan alat untuk satu unit: status berpindah ke "Diantar ke Unit"
      * dan unit langsung diberi notifikasi.
      *
-     * @param  array<int, int>  $batchIds
+     * @param  array<int, int>  $packageIds
      */
     public function dispatch(
         User $staff,
         int $unitId,
-        array $batchIds,
+        array $packageIds,
         DeliveryMethod $method,
         ?string $receiverName = null,
         ?string $notes = null,
     ): Pickup {
-        if ($batchIds === []) {
+        if ($packageIds === []) {
             throw new InvalidArgumentException('Pilih minimal satu alat untuk diserahkan.');
         }
 
-        return DB::transaction(function () use ($staff, $unitId, $batchIds, $method, $receiverName, $notes) {
-            $batches = ItemBatch::whereIn('id', $batchIds)
+        return DB::transaction(function () use ($staff, $unitId, $packageIds, $method, $receiverName, $notes) {
+            $packages = Package::whereIn('id', $packageIds)
                 ->where('origin_unit_id', $unitId)
                 ->get();
 
-            if ($batches->count() !== count($batchIds)) {
+            if ($packages->count() !== count($packageIds)) {
                 throw new InvalidArgumentException('Ada alat yang tidak ditemukan atau bukan milik unit ini.');
             }
 
@@ -62,20 +63,20 @@ class PickupService
                 'notes' => $notes,
             ]);
 
-            foreach ($batches as $batch) {
+            foreach ($packages as $package) {
                 $this->transitions->transition(
-                    $batch,
-                    ItemBatchStatus::ReadyForPickup,
+                    $package,
+                    PackageStatus::ReadyForPickup,
                     $staff,
                     ScanInputMethod::Manual,
                     'Distribusi',
                     "Disiapkan pada {$pickup->pickup_number} ({$method->label()}).",
                 );
 
-                $pickup->itemBatches()->attach($batch->id);
+                $pickup->packages()->attach($package->id);
             }
 
-            $this->notifyUnit($pickup, $batches->count());
+            $this->notifyUnit($pickup, $packages->count());
 
             return $pickup->refresh();
         });
@@ -94,18 +95,18 @@ class PickupService
 
             $affectedOrders = collect();
 
-            foreach ($pickup->itemBatches as $batch) {
+            foreach ($pickup->packages as $package) {
                 $this->transitions->transition(
-                    $batch,
-                    ItemBatchStatus::PickedUp,
+                    $package,
+                    PackageStatus::PickedUp,
                     $receiver,
                     ScanInputMethod::Manual,
                     'Konfirmasi Penerimaan Unit',
                     "Diterima unit pada {$pickup->pickup_number}.",
                 );
 
-                if ($batch->currentDeliveryOrder) {
-                    $affectedOrders->put($batch->currentDeliveryOrder->id, $batch->currentDeliveryOrder);
+                if ($package->currentDeliveryOrder) {
+                    $affectedOrders->put($package->currentDeliveryOrder->id, $package->currentDeliveryOrder);
                 }
             }
 
@@ -123,12 +124,50 @@ class PickupService
         });
     }
 
-    private function notifyUnit(Pickup $pickup, int $batchCount): void
+    /**
+     * Unit men-scan label SATU paket saat diantar CSSD ("Scan Terima"). Paket
+     * berpindah ke "Diterima Unit"; begitu seluruh paket dalam serah
+     * terima PU-... yang sama sudah discan, serah terima itu ikut terkonfirmasi
+     * — sama efeknya dengan menekan "Diterima" di kotak masuk.
+     *
+     * @return bool true bila status paket benar-benar berubah, false bila scan berulang.
+     *
+     * @throws InvalidTransitionException
+     */
+    public function confirmPackageReceipt(Package $package, User $receiver): bool
+    {
+        return DB::transaction(function () use ($package, $receiver) {
+            $changed = $this->transitions->transition(
+                $package,
+                PackageStatus::PickedUp,
+                $receiver,
+                ScanInputMethod::HidScanner,
+                'Scan Terima oleh Unit',
+            );
+
+            $pickup = $package->pickups()->whereNull('confirmed_at')->with('packages')->first();
+
+            if ($pickup && $pickup->packages->every(fn (Package $p) => $p->status !== PackageStatus::ReadyForPickup)) {
+                $pickup->update([
+                    'confirmed_by_user_id' => $receiver->id,
+                    'confirmed_at' => now(),
+                ]);
+            }
+
+            if ($package->currentDeliveryOrder) {
+                $this->orders->syncStatus($package->currentDeliveryOrder->fresh(), $receiver);
+            }
+
+            return $changed;
+        });
+    }
+
+    private function notifyUnit(Pickup $pickup, int $packageCount): void
     {
         $recipients = User::active()->where('unit_id', $pickup->origin_unit_id)->get();
 
         if ($recipients->isNotEmpty()) {
-            Notification::send($recipients, new ItemsReadyForPickup($pickup, $batchCount));
+            Notification::send($recipients, new ItemsReadyForPickup($pickup, $packageCount));
         }
     }
 }

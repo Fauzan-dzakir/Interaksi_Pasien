@@ -25,47 +25,47 @@
         <div class="lg:col-span-2" :class="tab === 'table' ? 'block' : 'hidden lg:block'">
             <div class="card">
                 <div class="border-b border-slate-200 px-5 py-4">
-                    <h2 class="text-sm font-semibold text-slate-900">Alat Belum Dipakai ({{ $batches->count() }})</h2>
+                    <h2 class="text-sm font-semibold text-slate-900">Alat Belum Dipakai ({{ $packages->count() }})</h2>
                     <p class="mt-0.5 text-xs text-slate-500">
                         Alat hasil pengambilan dari CSSD yang masih ada di unit ini. Begitu ditandai
                         dipakai, alat pindah ke daftar "Alat di Unit Ini" pada halaman Buat Order.
                     </p>
                 </div>
 
-                @if ($batches->isEmpty())
+                @if ($packages->isEmpty())
                     <div class="px-5 py-10 text-center text-sm text-slate-400">
                         Belum ada alat yang diambil dari CSSD — kalau ini pengiriman pertama, itu wajar.
                     </div>
                 @else
                     <div class="divide-y divide-slate-100">
-                        @foreach ($batches as $batch)
-                            <div wire:key="inv-{{ $batch->id }}" class="px-5 py-4">
+                        @foreach ($packages as $package)
+                            <div wire:key="inv-{{ $package->id }}" class="px-5 py-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
-                                        <span class="font-mono text-xs text-slate-500">{{ $batch->public_code }}</span>
-                                        <div class="font-medium text-slate-900">{{ $batch->displayName() }}</div>
+                                        <span class="font-mono text-xs text-slate-500">{{ $package->public_code }}</span>
+                                        <div class="font-medium text-slate-900">{{ $package->displayName() }}</div>
                                     </div>
 
-                                    @if ($batch->batch_type === \App\Enums\BatchType::Individual)
-                                        <button wire:click="toggleIndividualUsage({{ $batch->id }})"
+                                    @if ($package->package_type === \App\Enums\PackageType::Individual)
+                                        <button wire:click="toggleIndividualUsage({{ $package->id }})"
                                                 class="btn-primary !px-3 !py-1.5">Tandai Dipakai</button>
                                     @endif
                                 </div>
 
-                                @if ($batch->batch_type === \App\Enums\BatchType::Set && $batch->instrumentSet)
-                                    @php $usedCount = $batch->usageMarks->where('is_used', true)->count(); @endphp
+                                @if ($package->package_type === \App\Enums\PackageType::Set && $package->instrumentSet)
+                                    @php $usedCount = $package->usageMarks->where('is_used', true)->count(); @endphp
                                     <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                                         <p class="mb-2 text-xs font-semibold text-slate-500">Tandai per alat dalam set ini</p>
                                         <div class="space-y-1.5">
-                                            @foreach ($batch->instrumentSet->items as $setItem)
+                                            @foreach ($package->instrumentSet->items as $setItem)
                                                 @php
-                                                    $mark = $batch->usageMarks->firstWhere('item_id', $setItem->id);
+                                                    $mark = $package->usageMarks->firstWhere('item_id', $setItem->id);
                                                     $isUsed = $mark?->is_used ?? false;
                                                 @endphp
-                                                <label wire:key="usage-{{ $batch->id }}-{{ $setItem->id }}"
+                                                <label wire:key="usage-{{ $package->id }}-{{ $setItem->id }}"
                                                        class="flex items-center gap-2 text-sm text-slate-700">
                                                     <input type="checkbox" @checked($isUsed)
-                                                           wire:click="toggleSetItemMark({{ $batch->id }}, {{ $setItem->id }})"
+                                                           wire:click="toggleSetItemMark({{ $package->id }}, {{ $setItem->id }})"
                                                            class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
                                                     {{ $setItem->name }}
                                                     <span class="text-xs text-slate-400">({{ $setItem->pivot->quantity }}x)</span>
@@ -73,7 +73,7 @@
                                             @endforeach
                                         </div>
 
-                                        <button type="button" wire:click="confirmSetUsage({{ $batch->id }})"
+                                        <button type="button" wire:click="confirmSetUsage({{ $package->id }})"
                                                 @disabled($usedCount === 0)
                                                 wire:confirm="Konfirmasi {{ $usedCount }} alat dalam set ini sedang dipakai? Set akan pindah ke daftar alat kotor."
                                                 class="btn-primary mt-3 w-full !py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40">

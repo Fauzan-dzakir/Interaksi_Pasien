@@ -33,6 +33,13 @@
                     <option value="{{ $zone->value }}">{{ $zone->label() }}</option>
                 @endforeach
             </select>
+
+            <select wire:model.live="filterHandover" class="field-input sm:max-w-[14rem]">
+                <option value="">Semua cara serah</option>
+                @foreach ($handoverOptions as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
         </div>
 
         <div class="overflow-x-auto">
@@ -69,15 +76,19 @@
                                 @endif
                             </td>
                             <td>
-                                <div class="font-medium">{{ $order->courier_name }}</div>
+                                @if ($order->isPickedUpByCssd())
+                                    <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">DIJEMPUT CSSD</span>
+                                @else
+                                    <div class="font-medium">{{ $order->courier_name ?? '—' }}</div>
+                                @endif
                                 @if ($order->pickup_location)
                                     <div class="text-xs text-slate-500 mt-0.5">{{ $order->pickup_location }}</div>
                                 @endif
                             </td>
                             <td>{{ $order->box_count }}</td>
-                            <td>{{ $order->item_batches_count ?: '—' }}</td>
+                            <td>{{ $order->packages_count ?: '—' }}</td>
                             <td>
-                                <x-state-pill :state="$order->status" />
+                                <x-state-pill :state="$order->status" :label="$order->statusLabel()" />
                                 @if ($order->status === \App\Enums\DeliveryOrderStatus::Processing && ! empty($order->status_summary))
                                     <div class="mt-2 flex flex-col gap-1">
                                         @foreach ($order->status_summary as $label => $count)

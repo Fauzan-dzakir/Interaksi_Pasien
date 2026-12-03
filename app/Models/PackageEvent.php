@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -10,15 +10,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
 /**
- * Jejak audit per batch. Bersifat APPEND-ONLY: baris yang sudah tercatat
+ * Jejak audit per paket. Bersifat APPEND-ONLY: baris yang sudah tercatat
  * tidak boleh diubah maupun dihapus, karena inilah bukti hukum posisi alat
  * saat terjadi audit kehilangan.
  */
 #[Fillable([
-    'item_batch_id', 'delivery_order_id', 'from_status', 'to_status', 'actor_user_id',
+    'package_id', 'delivery_order_id', 'from_status', 'to_status', 'actor_user_id',
     'input_method', 'station_context', 'note', 'is_admin_override', 'metadata', 'occurred_at',
 ])]
-class ItemBatchEvent extends Model
+class PackageEvent extends Model
 {
     protected static function booted(): void
     {
@@ -34,8 +34,8 @@ class ItemBatchEvent extends Model
     protected function casts(): array
     {
         return [
-            'from_status' => ItemBatchStatus::class,
-            'to_status' => ItemBatchStatus::class,
+            'from_status' => PackageStatus::class,
+            'to_status' => PackageStatus::class,
             'input_method' => ScanInputMethod::class,
             'is_admin_override' => 'boolean',
             'metadata' => 'array',
@@ -43,9 +43,9 @@ class ItemBatchEvent extends Model
         ];
     }
 
-    public function itemBatch(): BelongsTo
+    public function package(): BelongsTo
     {
-        return $this->belongsTo(ItemBatch::class);
+        return $this->belongsTo(Package::class);
     }
 
     public function actor(): BelongsTo

@@ -1,11 +1,11 @@
 <div wire:poll.15s>
-    <x-page-header :title="$batch->public_code" :subtitle="$batch->displayName() . ' · ' . $batch->displayQuantity()">
+    <x-page-header :title="$package->public_code" :subtitle="$package->displayName() . ' · ' . $package->displayQuantity()">
         <x-slot:actions>
             @if ($canOverride)
                 <button wire:click="$set('showOverride', true)" class="btn-secondary">Koreksi Admin</button>
             @endif
             @if ($canAdvance)
-                <a href="{{ route('cssd.labels', ['q' => $batch->public_code]) }}" wire:navigate class="btn-secondary">Cetak Label</a>
+                <a href="{{ route('cssd.labels', ['q' => $package->public_code]) }}" wire:navigate class="btn-secondary">Cetak Label</a>
             @endif
         </x-slot:actions>
     </x-page-header>
@@ -33,7 +33,7 @@
 
                     <form wire:submit="submitChecklist" class="mt-3 space-y-2.5">
                         @foreach ($checklist as $ci => $row)
-                            <div wire:key="chk-{{ $batch->id }}-{{ $row['key'] }}"
+                            <div wire:key="chk-{{ $package->id }}-{{ $row['key'] }}"
                                  class="rounded-lg border border-slate-200 bg-slate-50/50 p-2.5">
                                 <label class="flex items-center gap-2 text-sm text-slate-800">
                                     <input type="checkbox" wire:model.live="checklist.{{ $ci }}.is_present"
@@ -77,7 +77,7 @@
 
             {{--
                 Kasus khusus: dari "Sedang Dipakai" (InUse), satu-satunya nextOptions adalah
-                "Sudah Diambil Unit" (PickedUp) — tapi ini BUKAN langkah maju dalam alur, itu
+                "Diterima Unit" (PickedUp) — tapi ini BUKAN langkah maju dalam alur, itu
                 cuma tombol BATALKAN untuk salah tandai/scan di unit. Alat yang benar-benar
                 sudah dipakai TIDAK pernah balik jadi "returned_dirty" lewat barcode yang sama;
                 begitu unit mengirim baliknya, CSSD mendata ulang dan barcode ini otomatis
@@ -85,7 +85,7 @@
                 dengan label & penjelasan yang jelas beda dari kartu "Pindahkan Tahap" biasa,
                 supaya tidak terlihat seperti alur maju yang muter balik.
             --}}
-            @if ($canAdvance && $batch->status === \App\Enums\ItemBatchStatus::InUse && count($nextOptions) > 0)
+            @if ($canAdvance && $package->status === \App\Enums\PackageStatus::InUse && count($nextOptions) > 0)
                 <div class="card border-amber-200 p-5">
                     <h2 class="text-sm font-semibold text-amber-900">↩ Batalkan Tanda "Sedang Dipakai"</h2>
                     <p class="mt-0.5 text-xs text-amber-800">
@@ -96,10 +96,10 @@
                     </p>
 
                     <div class="mt-3">
-                        <button wire:click="moveTo('{{ \App\Enums\ItemBatchStatus::PickedUp->value }}')"
-                                wire:confirm="Batalkan tanda 'Sedang Dipakai' pada {{ $batch->public_code }}?"
+                        <button wire:click="moveTo('{{ \App\Enums\PackageStatus::PickedUp->value }}')"
+                                wire:confirm="Batalkan tanda 'Sedang Dipakai' pada {{ $package->public_code }}?"
                                 class="btn-secondary">
-                            ↩ Batalkan, kembalikan ke "Sudah Diambil Unit"
+                            ↩ Batalkan, kembalikan ke "Diterima Unit"
                         </button>
                     </div>
                 </div>
@@ -114,7 +114,7 @@
                     <div class="mt-3 flex flex-wrap gap-2">
                         @foreach ($nextOptions as $next)
                             <button wire:click="moveTo('{{ $next->value }}')" wire:key="nx-{{ $next->value }}"
-                                    wire:confirm="Pindahkan {{ $batch->public_code }} ke &quot;{{ $next->label() }}&quot;?"
+                                    wire:confirm="Pindahkan {{ $package->public_code }} ke &quot;{{ $next->label() }}&quot;?"
                                     class="btn-secondary">
                                 → {{ $next->label() }}
                             </button>
@@ -133,7 +133,7 @@
                 </div>
 
                 <ol class="divide-y divide-slate-100">
-                    @foreach ($batch->events->reverse() as $event)
+                    @foreach ($package->events->reverse() as $event)
                         <li wire:key="ev-{{ $event->id }}" class="flex gap-4 px-5 py-4">
                             <div class="flex flex-col items-center">
                                 <span @class([
@@ -193,14 +193,14 @@
                         @foreach ($lineage as $node)
                             <li wire:key="ln-{{ $node->id }}" class="flex items-center gap-3">
                                 <span class="text-xs text-slate-400">{{ $loop->iteration }}.</span>
-                                <a href="{{ route('batches.show', $node->id) }}" wire:navigate
+                                <a href="{{ route('packages.show', $node->id) }}" wire:navigate
                                    @class([
                                        'font-mono text-sm',
-                                       'font-bold text-teal-700' => $node->id === $batch->id,
-                                       'text-slate-600 hover:text-teal-700' => $node->id !== $batch->id,
+                                       'font-bold text-teal-700' => $node->id === $package->id,
+                                       'text-slate-600 hover:text-teal-700' => $node->id !== $package->id,
                                    ])>{{ $node->public_code }}</a>
                                 <x-state-pill :state="$node->status" />
-                                @if ($node->id === $batch->id)
+                                @if ($node->id === $package->id)
                                     <span class="text-xs text-slate-400">(sedang dilihat)</span>
                                 @endif
                             </li>
@@ -209,7 +209,7 @@
                 </div>
             @endif
 
-            @if ($batch->stageChecks->isNotEmpty())
+            @if ($package->stageChecks->isNotEmpty())
                 <div class="card">
                     <div class="border-b border-slate-200 px-5 py-4">
                         <h2 class="text-sm font-semibold text-slate-900">Riwayat Checklist QC</h2>
@@ -222,7 +222,7 @@
                             <div class="px-5 py-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-sm font-medium text-slate-800">
-                                        {{ \App\Enums\BatchQcStage::from($first->stage)->label() }}
+                                        {{ \App\Enums\PackageQcStage::from($first->stage)->label() }}
                                     </span>
                                     <span class="text-xs text-slate-400">
                                         {{ $first->recorded_at->format('d/m/Y H:i') }} · {{ $first->recordedBy?->name ?? '—' }}
@@ -263,8 +263,8 @@
         <div class="space-y-5">
             <div class="card p-5 text-center">
                 <div class="mx-auto h-[150px] w-[150px] [&>svg]:h-full [&>svg]:w-full">{!! $qrSvg !!}</div>
-                <div class="mt-3 font-mono text-lg font-bold tracking-wider text-slate-900">{{ $batch->public_code }}</div>
-                <div class="mt-2"><x-state-pill :state="$batch->status" /></div>
+                <div class="mt-3 font-mono text-lg font-bold tracking-wider text-slate-900">{{ $package->public_code }}</div>
+                <div class="mt-2"><x-state-pill :state="$package->status" /></div>
             </div>
 
             <div class="card p-5">
@@ -272,15 +272,15 @@
                 <dl class="space-y-2.5 text-sm">
                     <div class="flex justify-between gap-4">
                         <dt class="text-slate-500">Zona</dt>
-                        <dd><x-state-pill :state="$batch->zone()" /></dd>
+                        <dd><x-state-pill :state="$package->zone()" /></dd>
                     </div>
                     @foreach ([
-                        'Jenis' => $batch->batch_type->label(),
-                        'Nama' => $batch->displayName(),
-                        'Jumlah' => $batch->displayQuantity(),
-                        'Unit Pemilik' => $batch->originUnit->name,
-                        'Order Asal' => $batch->currentDeliveryOrder?->order_number ?? '—',
-                        'Diperbarui' => $batch->status_changed_at->format('d/m/Y H:i'),
+                        'Jenis' => $package->package_type->label(),
+                        'Nama' => $package->displayName(),
+                        'Jumlah' => $package->displayQuantity(),
+                        'Unit Pemilik' => $package->originUnit->name,
+                        'Order Asal' => $package->currentDeliveryOrder?->order_number ?? '—',
+                        'Diperbarui' => $package->status_changed_at->format('d/m/Y H:i'),
                     ] as $label => $value)
                         <div class="flex justify-between gap-4">
                             <dt class="shrink-0 text-slate-500">{{ $label }}</dt>
@@ -288,24 +288,56 @@
                         </div>
                     @endforeach
 
-                    @if ($batch->sterilization_method)
+                    <div class="flex justify-between gap-4">
+                        <dt class="shrink-0 text-slate-500">Metode Sterilisasi</dt>
+                        <dd class="text-right font-medium text-slate-900">
+                            {{ $effectiveMethod->label() }}
+                            @unless ($package->sterilization_method)
+                                <span class="block text-xs font-normal text-slate-500">default dari master</span>
+                            @endunless
+                        </dd>
+                    </div>
+
+                    @if ($canAdvance && $methodEditable)
+                        <form wire:submit="changeMethod" class="flex items-center gap-2">
+                            <select wire:model="methodChoice" class="field-input !py-1 text-xs" aria-label="Ganti metode sterilisasi">
+                                @foreach ($methodOptions as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn-secondary !px-2 !py-1 text-xs">Ganti</button>
+                        </form>
+                        @error('methodChoice') <p class="field-error">{{ $message }}</p> @enderror
+                    @endif
+
+                    @if ($package->sterilizationCycle)
                         <div class="flex justify-between gap-4">
-                            <dt class="shrink-0 text-slate-500">Metode Sterilisasi</dt>
-                            <dd class="text-right font-medium text-slate-900">{{ $batch->sterilization_method->label() }}</dd>
+                            <dt class="shrink-0 text-slate-500">Siklus Mesin</dt>
+                            <dd class="text-right font-medium text-slate-900">
+                                <span class="font-mono">{{ $package->sterilizationCycle->cycle_number }}</span>
+                                <span class="block text-xs font-normal text-slate-500">{{ $package->sterilizationCycle->sterilizer->name }} · {{ $package->sterilizationCycle->result->label() }}</span>
+                            </dd>
                         </div>
                     @endif
 
-                    @if ($batch->sterilization_expired_at)
-                        @php $isExpired = $batch->sterilization_expired_at->isPast(); @endphp
+                    @if ($package->sterilized_at)
+                        <div class="flex justify-between gap-4">
+                            <dt class="shrink-0 text-slate-500">Tanggal Steril</dt>
+                            <dd class="text-right font-medium text-slate-900">{{ $package->sterilized_at->format('d/m/Y H:i') }}</dd>
+                        </div>
+                    @endif
+
+                    @if ($package->sterilization_expired_at)
+                        @php $isExpired = $package->sterilization_expired_at->isPast(); @endphp
                         <div class="flex justify-between gap-4">
                             <dt class="shrink-0 text-slate-500">Kedaluwarsa Steril</dt>
                             <dd @class([
                                 'text-right font-medium',
                                 'text-red-600' => $isExpired,
-                                'text-amber-600' => ! $isExpired && $batch->sterilization_expired_at->diffInDays(now()) <= 30,
-                                'text-slate-900' => ! $isExpired && $batch->sterilization_expired_at->diffInDays(now()) > 30,
+                                'text-amber-600' => ! $isExpired && $package->sterilization_expired_at->diffInDays(now()) <= 30,
+                                'text-slate-900' => ! $isExpired && $package->sterilization_expired_at->diffInDays(now()) > 30,
                             ])>
-                                {{ $batch->sterilization_expired_at->format('d/m/Y H:i') }}
+                                {{ $package->sterilization_expired_at->format('d/m/Y H:i') }}
                                 @if ($isExpired) <span class="block text-xs font-semibold">Kedaluwarsa — sterilisasi ulang</span> @endif
                             </dd>
                         </div>
@@ -313,19 +345,19 @@
                 </dl>
             </div>
 
-            @if ($batch->assembled_photo_path)
+            @if ($package->assembled_photo_path)
                 <div class="card p-5">
                     <h2 class="mb-2 text-sm font-semibold text-slate-900">Foto Set Terakit</h2>
-                    <img src="{{ Storage::url($batch->assembled_photo_path) }}" alt="Foto set terakit"
+                    <img src="{{ Storage::url($package->assembled_photo_path) }}" alt="Foto set terakit"
                          class="w-full rounded-lg ring-1 ring-slate-200">
                 </div>
             @endif
 
             <div class="card p-5">
                 <h2 class="mb-2 text-sm font-semibold text-slate-900">Foto Dokumentasi Sterilisasi</h2>
-                @if ($batch->sterilization_photos)
+                @if ($package->sterilization_photos)
                     <div class="grid grid-cols-2 gap-2 mt-2 mb-4">
-                        @foreach (json_decode($batch->sterilization_photos, true) as $path)
+                        @foreach (json_decode($package->sterilization_photos, true) as $path)
                             <img src="{{ Storage::url($path) }}" alt="Foto Sterilisasi" class="w-full h-24 object-cover rounded-lg ring-1 ring-slate-200">
                         @endforeach
                     </div>
@@ -346,16 +378,16 @@
                 @endif
             </div>
 
-            @if ($batch->supersededBy)
+            @if ($package->supersededBy)
                 <div class="card border-amber-200 bg-amber-50/60 p-5">
                     <h2 class="text-sm font-semibold text-amber-900">Barcode Sudah Diganti</h2>
                     <p class="mt-1 text-sm text-amber-800">
                         Label ini digantikan oleh
-                        <a href="{{ route('batches.show', $batch->supersededBy->new_item_batch_id) }}" wire:navigate
-                           class="font-mono font-semibold underline">{{ $batch->supersededBy->newBatch->public_code }}</a>.
+                        <a href="{{ route('packages.show', $package->supersededBy->new_package_id) }}" wire:navigate
+                           class="font-mono font-semibold underline">{{ $package->supersededBy->newPackage->public_code }}</a>.
                     </p>
-                    @if ($batch->supersededBy->reason)
-                        <p class="mt-1 text-xs text-amber-700">{{ $batch->supersededBy->reason }}</p>
+                    @if ($package->supersededBy->reason)
+                        <p class="mt-1 text-xs text-amber-700">{{ $package->supersededBy->reason }}</p>
                     @endif
                 </div>
             @endif

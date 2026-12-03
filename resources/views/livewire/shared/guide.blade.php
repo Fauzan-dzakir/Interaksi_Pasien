@@ -13,8 +13,9 @@
         <h2 class="text-sm font-semibold text-sky-900">Istilah kode yang sering membingungkan</h2>
         <dl class="mt-2 space-y-1.5 text-sm text-sky-800">
             <div><strong class="font-mono">DO-...</strong> — nomor <em>Order</em>, dibuat unit saat mengirim alat kotor ke CSSD.</div>
-            <div><strong class="font-mono">CSSD-...</strong> — kode label QR satu batch alat/set (satu kode = satu QR fisik yang ditempel).</div>
-            <div><strong class="font-mono">PU-...</strong> — nomor <em>serah terima</em> (Pickup), dibuat CSSD saat menyerahkan alat steril ke unit. Ini yang muncul di notifikasi "alat steril siap diambil". Cari nomor ini di menu <strong>Distribusi → Riwayat Distribusi</strong> (CSSD) atau <strong>Penerimaan</strong> (unit).</div>
+            <div><strong class="font-mono">CSSD-...</strong> — kode satu <strong>paket</strong> — satu set atau satu alat lepasan yang dilacak dengan satu label QR fisik. Paket berlaku untuk satu siklus; saat alat dikirim balik ke CSSD, alat itu didata sebagai paket baru.</div>
+            <div><strong class="font-mono">PU-...</strong> — nomor <em>serah terima</em> (Pickup), dibuat CSSD saat menyerahkan alat steril ke unit. Ini yang muncul di notifikasi "alat steril dikirim ke unit". Cari nomor ini di menu <strong>Distribusi → Riwayat Distribusi</strong> (CSSD) atau <strong>Penerimaan</strong> (unit).</div>
+            <div><strong class="font-mono">LD-...</strong> — nomor <em>siklus mesin</em> sterilisasi (satu kali mesin dijalankan). Tercatat di tiap paket yang ikut, supaya bila indikator siklus gagal paketnya bisa ditarik.</div>
         </dl>
     </div>
 
@@ -88,6 +89,7 @@
                 ['id' => 'cssd-orders', 'icon' => '📦', 'title' => 'Order Masuk'],
                 ['id' => 'cssd-dashboard', 'icon' => '📊', 'title' => 'Dashboard & Pemindahan Massal'],
                 ['id' => 'cssd-scan', 'icon' => '📷', 'title' => 'Stasiun Scan'],
+                ['id' => 'cssd-cycle', 'icon' => '♨️', 'title' => 'Siklus Mesin Sterilisasi'],
                 ['id' => 'cssd-qc', 'icon' => '✅', 'title' => 'Checklist QC'],
                 ['id' => 'cssd-replace', 'icon' => '🔄', 'title' => 'Ganti Barcode'],
                 ['id' => 'cssd-distribution', 'icon' => '🚚', 'title' => 'Distribusi'],
@@ -107,7 +109,7 @@
         <div id="cssd-orders" class="card mt-5 overflow-hidden scroll-mt-4">
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📦 1. Order Masuk</div>
             <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Order berlabel <strong>CITO</strong> (merah) berarti mendesak — dahulukan. Klik <strong>"Data Sekarang"</strong>, hitung fisik isi kiriman (jumlah per jenis, bukan per barcode — alat kotor belum bisa dibedakan satu-satu), lalu catat per baris: pilih <strong>Per Set</strong> atau <strong>Per Barang</strong>. Untuk baris Per Set, muncul checklist isi set — centang tiap alat yang sesuai. Setelah "Simpan Pendataan", ID alat dibuat di sistem (barcode fisiknya baru ditempel nanti saat pengemasan) dan unit dapat notifikasi. Bisa juga filter daftar order berdasarkan <strong>Zona</strong> (Kotor/Bersih/Siap Distribusi) untuk lihat order mana yang alatnya ada di area tugas Anda.</p>
+                <p>Order berlabel <strong>CITO</strong> (merah) berarti mendesak — dahulukan. Order bertanda <strong>DIJEMPUT CSSD</strong> (selalu untuk IBS) berarti petugas CSSD datang ke lokasi yang tertulis di order — pakai filter "Dijemput CSSD" sebagai daftar jemputan. Klik <strong>"Data Sekarang"</strong> (tombol "Isi dari deklarasi unit" mengisi baris sesuai yang dideklarasikan unit, lalu koreksi sesuai hitungan fisik), hitung fisik isi kiriman (jumlah per jenis, bukan per barcode — alat kotor belum bisa dibedakan satu-satu), lalu catat per baris: pilih <strong>Per Set</strong> atau <strong>Per Barang</strong>. Untuk baris Per Set, muncul checklist isi set — centang tiap alat yang sesuai. Setelah "Simpan Pendataan", ID alat dibuat di sistem (barcode fisiknya baru ditempel nanti saat pengemasan) dan unit dapat notifikasi. Bisa juga filter daftar order berdasarkan <strong>Zona</strong> (Kotor/Bersih/Siap Distribusi) untuk lihat order mana yang alatnya ada di area tugas Anda.</p>
             </div>
         </div>
 
@@ -122,6 +124,15 @@
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📷 3. Stasiun Scan</div>
             <div class="px-5 py-4 text-sm text-slate-700">
                 <p>Dipakai begitu alat SUDAH ditempel barcode fisik (mulai tahap Pengemasan). Pilih tahap kerja di dropdown atas, lalu scan label QR (kamera HP via tombol "Buka Kamera", atau scanner fisik yang otomatis mengetik+Enter). Sistem menolak tegas kalau alat discan di tahap yang salah urutannya — itu bukan bug, itu supaya alat kotor tidak bisa "melompat" jadi steril tanpa lewat tahapnya.</p>
+            </div>
+        </div>
+
+        <div id="cssd-cycle" class="card mt-5 overflow-hidden scroll-mt-4">
+            <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">♨️ Siklus Mesin Sterilisasi</div>
+            <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
+                <p>Setelah dikemas, paket berstatus <strong>Menunggu Siklus Mesin</strong>. Metode sterilisasi tiap paket diambil dari master alat/set (bisa diganti di halaman detail paket sebelum masuk mesin, mis. set yang berisi alat tidak tahan panas).</p>
+                <p>Di menu <strong>Siklus Mesin</strong>: klik "Mulai Siklus" untuk satu mesin, lalu di Stasiun Scan tahap <strong>Sterilisasi</strong> pilih siklus itu dan scan paketnya. Paket hanya bisa masuk siklus dengan metode yang sama. Tanggal steril &amp; tanggal kedaluwarsa (ED) dicatat saat paket masuk mesin. Plasma/EO boleh ditunggu sampai paketnya cukup banyak, kecuali ada CITO — kartu antrean di atas halaman membantu memutuskan.</p>
+                <p>Setelah mesin selesai, klik "Mesin Selesai" dan isi suhu, tekanan, lama paparan, serta hasil indikator. Kalau ada indikator <strong>gagal</strong>, semua paket siklus itu otomatis ditarik kembali ke Pengemasan, dan unit yang terlanjur memegang paket dari siklus itu mendapat notifikasi "JANGAN DIPAKAI".</p>
             </div>
         </div>
 
@@ -142,7 +153,7 @@
         <div id="cssd-distribution" class="card mt-5 overflow-hidden scroll-mt-4">
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">🚚 6. Distribusi</div>
             <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Pilih unit tujuan, centang alat steril yang siap diserahkan, klik "Serahkan Alat" — ini membuat nomor <strong>PU-...</strong> dan unit langsung dapat notifikasi untuk konfirmasi. Kalau ada yang menanyakan nomor "PU-..." dari notifikasi tapi sudah tidak muncul di "Menunggu Konfirmasi", cari di kotak pencarian pada card <strong>Riwayat Distribusi</strong> di bawahnya.</p>
+                <p>Semua alat steril <strong>diantar CSSD</strong> ke unit. Pilih unit tujuan, centang alat steril yang akan diantar, klik "Serahkan Alat" — ini membuat nomor <strong>PU-...</strong> dan unit langsung dapat notifikasi. Unit mengonfirmasi dengan scan label tiap paket (atau tombol "Diterima"). Kalau ada yang menanyakan nomor "PU-..." dari notifikasi tapi sudah tidak muncul di "Menunggu Konfirmasi", cari di kotak pencarian pada card <strong>Riwayat Distribusi</strong> di bawahnya.</p>
             </div>
         </div>
     @endif
@@ -182,9 +193,10 @@
         <div id="unit-order" class="card mt-5 overflow-hidden scroll-mt-4">
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📝 2. Buat Order (kirim alat kotor ke CSSD)</div>
             <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                <p>Alat yang mau dikirim balik harus <strong>sudah</strong> ditandai "dipakai" lewat menu <strong>Pendataan Alat di Unit</strong> (topik di atas) terlebih dulu. Bagian "Alat Kotor (Sudah Dipakai)" di form ini cuma tampilan, tidak bisa diubah dari sini lagi.</p>
-                <p>Isi form: nama pengantar, jam kirim, jumlah box, dan <strong>foto kondisi alat wajib diisi</strong> minimal 1 foto (foto yang salah/blur bisa dihapus sebelum dikirim). Kalau CITO, isi jam kebutuhan saja (tanpa tanggal) — sistem otomatis pakai hari ini atau besok tergantung jam berapa sekarang.</p>
-                <p>Pilih alat yang ikut dikirim dari daftar dropdown per baris — hanya alat yang sudah berstatus "dipakai" yang muncul di pilihan, jadi tidak bisa salah pilih alat yang belum ditandai dipakai.</p>
+                                <p><strong>Cara serah:</strong> IBS selalu <em>Dijemput CSSD</em> — cukup buat order, taruh alat kotor di lokasi yang dipilih, petugas CSSD datang dan mendata ulang di sana. Unit lain boleh memilih <em>Diantar Petugas Unit</em> (wajib isi nama pengantar) atau <em>Dijemput CSSD</em> (wajib isi lokasi).</p>
+                <p><strong>Deklarasi wajib:</strong> pilih paket yang sudah ditandai dipakai, dan/atau tambahkan baris dari katalog (set/alat + jumlah) — dipakai untuk alat yang belum punya label, misalnya order pertama. CSSD mencocokkan deklarasi ini dengan hitungan fisik.</p>
+                <p>Isi form: jam kirim/siap dijemput, jumlah box, dan <strong>foto kondisi alat wajib diisi</strong> minimal 1 foto (foto yang salah/blur bisa dihapus sebelum dikirim). Kalau CITO, isi jam kebutuhan saja (tanpa tanggal) — sistem otomatis pakai hari ini atau besok tergantung jam berapa sekarang.</p>
+                <p>Di daftar paket hanya muncul paket unit Anda yang berstatus "dipakai" dan belum ada di order lain yang masih menunggu — jadi satu paket tidak bisa terkirim dua kali. Saat CSSD selesai mendata, paket lama itu ditutup ("Dikirim Balik ke CSSD") dan alatnya didata sebagai paket baru.</p>
             </div>
         </div>
 
@@ -198,7 +210,7 @@
         <div id="unit-pickup" class="card mt-5 overflow-hidden scroll-mt-4">
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📥 4. Penerimaan</div>
             <div class="px-5 py-4 text-sm text-slate-700">
-                <p>Saat notifikasi "alat steril siap diambil (nomor serah terima PU-...)" muncul, buka menu ini dan klik <strong>"Diterima"</strong> untuk konfirmasi. Setelah dikonfirmasi, alat masuk ke gudang internal unit — untuk menandai pemakaiannya nanti, buka menu <strong>Pendataan Alat di Unit</strong>.</p>
+                <p>Saat notifikasi "alat steril dikirim ke unit (nomor serah terima PU-...)" muncul, petugas CSSD sedang mengantar. Saat alat tiba, <strong>scan label tiap paket</strong> di menu ini (atau klik <strong>"Diterima"</strong> untuk satu serah terima sekaligus). Serah terima otomatis selesai begitu semua paketnya discan. Setelah dikonfirmasi, alat masuk ke gudang internal unit — untuk menandai pemakaiannya nanti, buka menu <strong>Pendataan Alat di Unit</strong>.</p>
             </div>
         </div>
 

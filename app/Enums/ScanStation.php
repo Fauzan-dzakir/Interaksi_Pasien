@@ -18,6 +18,7 @@ enum ScanStation: string
     case CleanlinessPass = 'cleanliness_pass';
     case Rewash = 'rewash';
     case Packaging = 'packaging';
+    case AwaitingCycle = 'awaiting_cycle';
     case Sterilizing = 'sterilizing';
     case SterileCheck = 'sterile_check';
     case StoragePass = 'storage_pass';
@@ -31,7 +32,8 @@ enum ScanStation: string
             self::CleanlinessPass => 'Lolos Cek Kebersihan',
             self::Rewash => 'Cuci Ulang (Tidak Bersih)',
             self::Packaging => 'Pengemasan & Pelabelan',
-            self::Sterilizing => 'Sterilisasi',
+            self::AwaitingCycle => 'Antre Siklus Mesin',
+            self::Sterilizing => 'Sterilisasi (Masuk Mesin)',
             self::SterileCheck => 'Cek Label Steril',
             self::StoragePass => 'Lolos Cek Steril → Gudang',
         };
@@ -46,23 +48,25 @@ enum ScanStation: string
             self::CleanlinessPass => 'Alat dinyatakan bersih, lanjut ke Zona Bersih',
             self::Rewash => 'Alat dikembalikan untuk dicuci ulang',
             self::Packaging => 'Alat dikemas pouch / Tyvek dan diberi label',
-            self::Sterilizing => 'Alat masuk autoclave atau mesin gas',
+            self::AwaitingCycle => 'Paket sudah dikemas, menunggu siklus mesin berikutnya (Plasma/EO menunggu cukup banyak, kecuali CITO)',
+            self::Sterilizing => 'Paket dimasukkan ke siklus mesin yang sedang berjalan — pilih siklusnya di bawah',
             self::SterileCheck => 'Alat menunggu pemeriksaan perubahan label indikator',
             self::StoragePass => 'Indikator berubah benar, alat masuk gudang steril',
         };
     }
 
-    public function targetStatus(): ItemBatchStatus
+    public function targetStatus(): PackageStatus
     {
         return match ($this) {
-            self::Washing, self::Rewash => ItemBatchStatus::DirtyZoneWashing,
-            self::Drying => ItemBatchStatus::DirtyZoneDrying,
-            self::CleanlinessCheck => ItemBatchStatus::CleanlinessCheckPending,
-            self::CleanlinessPass => ItemBatchStatus::CleanPendingPack,
-            self::Packaging => ItemBatchStatus::Packaging,
-            self::Sterilizing => ItemBatchStatus::Sterilizing,
-            self::SterileCheck => ItemBatchStatus::SterileCheckPending,
-            self::StoragePass => ItemBatchStatus::InStorage,
+            self::Washing, self::Rewash => PackageStatus::DirtyZoneWashing,
+            self::Drying => PackageStatus::DirtyZoneDrying,
+            self::CleanlinessCheck => PackageStatus::CleanlinessCheckPending,
+            self::CleanlinessPass => PackageStatus::CleanPendingPack,
+            self::Packaging => PackageStatus::Packaging,
+            self::AwaitingCycle => PackageStatus::AwaitingCycle,
+            self::Sterilizing => PackageStatus::Sterilizing,
+            self::SterileCheck => PackageStatus::SterileCheckPending,
+            self::StoragePass => PackageStatus::InStorage,
         };
     }
 

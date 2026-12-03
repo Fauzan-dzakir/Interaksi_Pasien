@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['item_batch_id', 'stage', 'item_key', 'item_label', 'is_present', 'note', 'recorded_by_user_id', 'recorded_at'])]
-class ItemBatchStageCheck extends Model
+#[Fillable(['package_id', 'stage', 'item_key', 'item_label', 'is_present', 'note', 'recorded_by_user_id', 'recorded_at'])]
+class PackageStageCheck extends Model
 {
     protected function casts(): array
     {
@@ -17,9 +17,9 @@ class ItemBatchStageCheck extends Model
         ];
     }
 
-    public function itemBatch(): BelongsTo
+    public function package(): BelongsTo
     {
-        return $this->belongsTo(ItemBatch::class);
+        return $this->belongsTo(Package::class);
     }
 
     public function recordedBy(): BelongsTo

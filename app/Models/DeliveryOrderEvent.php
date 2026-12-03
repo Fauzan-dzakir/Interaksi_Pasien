@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
-/** Jejak audit level order — append-only, sama seperti ItemBatchEvent. */
+/** Jejak audit level order — append-only, sama seperti PackageEvent. */
 #[Fillable(['delivery_order_id', 'from_status', 'to_status', 'actor_user_id', 'note', 'occurred_at'])]
 class DeliveryOrderEvent extends Model
 {

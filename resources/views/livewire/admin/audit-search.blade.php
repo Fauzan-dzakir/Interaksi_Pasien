@@ -15,7 +15,7 @@
         </div>
         <div class="card p-5">
             <div class="text-sm text-slate-500">Hasil Pencarian</div>
-            <div class="mt-1 text-3xl font-semibold text-slate-900">{{ $batches->total() }}</div>
+            <div class="mt-1 text-3xl font-semibold text-slate-900">{{ $packages->total() }}</div>
         </div>
     </div>
 
@@ -83,18 +83,18 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($batches as $batch)
-                            <tr wire:key="ab-{{ $batch->id }}">
-                                <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
+                        @forelse ($packages as $package)
+                            <tr wire:key="ab-{{ $package->id }}">
+                                <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
                                 <td>
-                                    <div class="font-medium text-slate-900">{{ $batch->displayName() }}</div>
-                                    <div class="text-xs text-slate-400">{{ $batch->displayQuantity() }}</div>
+                                    <div class="font-medium text-slate-900">{{ $package->displayName() }}</div>
+                                    <div class="text-xs text-slate-400">{{ $package->displayQuantity() }}</div>
                                 </td>
-                                <td>{{ $batch->originUnit->name }}</td>
-                                <td><x-state-pill :state="$batch->status" /></td>
-                                <td class="text-xs text-slate-500">{{ $batch->status_changed_at->format('d/m/Y H:i') }}</td>
+                                <td>{{ $package->originUnit->name }}</td>
+                                <td><x-state-pill :state="$package->status" /></td>
+                                <td class="text-xs text-slate-500">{{ $package->status_changed_at->format('d/m/Y H:i') }}</td>
                                 <td class="text-right">
-                                    <a href="{{ route('batches.show', $batch->id) }}" wire:navigate
+                                    <a href="{{ route('packages.show', $package->id) }}" wire:navigate
                                        class="btn-secondary !px-3 !py-1.5">Riwayat</a>
                                 </td>
                             </tr>
@@ -106,8 +106,8 @@
                 </table>
             </div>
 
-            @if ($batches->hasPages())
-                <div class="border-t border-slate-200 p-4">{{ $batches->links() }}</div>
+            @if ($packages->hasPages())
+                <div class="border-t border-slate-200 p-4">{{ $packages->links() }}</div>
             @endif
         </div>
 
@@ -119,9 +119,9 @@
 
             @forelse ($recentOverrides as $event)
                 <div wire:key="ov-{{ $event->id }}" class="mb-2 rounded-lg border border-red-200 bg-red-50/50 px-3 py-2">
-                    <a href="{{ route('batches.show', $event->item_batch_id) }}" wire:navigate
+                    <a href="{{ route('packages.show', $event->package_id) }}" wire:navigate
                        class="font-mono text-xs font-medium text-slate-700 hover:text-teal-700">
-                        {{ $event->itemBatch->public_code }}
+                        {{ $event->package->public_code }}
                     </a>
                     <div class="mt-0.5 text-xs text-slate-600">→ {{ $event->to_status->label() }}</div>
                     <div class="mt-0.5 text-xs text-slate-400">

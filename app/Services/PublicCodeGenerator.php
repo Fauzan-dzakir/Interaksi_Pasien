@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\ItemBatch;
+use App\Models\Package;
 use RuntimeException;
 
 /**
@@ -28,7 +28,7 @@ class PublicCodeGenerator
         for ($attempt = 0; $attempt < 20; $attempt++) {
             $code = self::PREFIX.$this->randomString();
 
-            if (! ItemBatch::where('public_code', $code)->exists()) {
+            if (! Package::where('public_code', $code)->exists()) {
                 return $code;
             }
         }

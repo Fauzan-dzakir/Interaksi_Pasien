@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\DeliveryMethod;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Enums\ScanStation;
 use App\Enums\UserRole;
@@ -13,7 +13,7 @@ use App\Models\Item;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PickupService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -31,7 +31,7 @@ class DemoFlowSeeder extends Seeder
 
     public function run(
         DeliveryOrderService $orders,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         PickupService $pickups,
     ): void {
         $cssd = User::where('role', UserRole::CssdStaff)->firstOrFail();
@@ -81,7 +81,7 @@ class DemoFlowSeeder extends Seeder
         DeliveryOrder $order,
         ScanStation|string $stop,
         User $cssd,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         DeliveryOrderService $orders,
         PickupService $pickups,
         User $nakes,
@@ -95,9 +95,9 @@ class DemoFlowSeeder extends Seeder
         $goesAllTheWay = $stop === 'delivered';
 
         foreach ($sequence as $station) {
-            foreach ($order->itemBatches as $batch) {
+            foreach ($order->packages as $package) {
                 $transitions->transition(
-                    $batch,
+                    $package,
                     $station->targetStatus(),
                     $cssd,
                     ScanInputMethod::HidScanner,
@@ -119,7 +119,7 @@ class DemoFlowSeeder extends Seeder
         $pickup = $pickups->dispatch(
             staff: $cssd,
             unitId: $order->origin_unit_id,
-            batchIds: $order->itemBatches->pluck('id')->all(),
+            packageIds: $order->packages->pluck('id')->all(),
             method: DeliveryMethod::DirectDelivery,
             receiverName: $nakes->name,
         );
@@ -127,12 +127,12 @@ class DemoFlowSeeder extends Seeder
         $pickups->confirmReceipt($pickup, $nakes);
 
         // Satu alat ditandai sedang dipakai agar zona "Di Unit" ada isinya.
-        $first = $order->itemBatches()->where('status', ItemBatchStatus::PickedUp)->first();
+        $first = $order->packages()->where('status', PackageStatus::PickedUp)->first();
 
         if ($first) {
             $transitions->transition(
                 $first,
-                ItemBatchStatus::InUse,
+                PackageStatus::InUse,
                 $nakes,
                 ScanInputMethod::QrCamera,
                 'Penandaan Pemakaian Unit',

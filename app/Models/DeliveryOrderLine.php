@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\BatchType;
+use App\Enums\PackageType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,7 +17,7 @@ class DeliveryOrderLine extends Model
     protected function casts(): array
     {
         return [
-            'line_type' => BatchType::class,
+            'line_type' => PackageType::class,
             'recorded_at' => 'datetime',
         ];
     }
@@ -42,9 +42,9 @@ class DeliveryOrderLine extends Model
         return $this->belongsTo(User::class, 'recorded_by_user_id');
     }
 
-    public function itemBatches(): HasMany
+    public function packages(): HasMany
     {
-        return $this->hasMany(ItemBatch::class);
+        return $this->hasMany(Package::class);
     }
 
     /** Checklist kelengkapan isi set — hanya relevan untuk baris "Per Set". */
@@ -56,14 +56,14 @@ class DeliveryOrderLine extends Model
     /** Nama alat/set yang didata pada baris ini. */
     public function subjectName(): string
     {
-        return $this->line_type === BatchType::Set
+        return $this->line_type === PackageType::Set
             ? ($this->instrumentSet?->name ?? '(set terhapus)')
             : ($this->item?->name ?? '(alat terhapus)');
     }
 
     public function subjectCode(): string
     {
-        return $this->line_type === BatchType::Set
+        return $this->line_type === PackageType::Set
             ? ($this->instrumentSet?->code ?? '—')
             : ($this->item?->code ?? '—');
     }

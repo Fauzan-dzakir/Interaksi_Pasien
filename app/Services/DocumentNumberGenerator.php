@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DeliveryOrder;
 use App\Models\Pickup;
+use App\Models\SterilizationCycle;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,12 @@ class DocumentNumberGenerator
     public function pickup(): string
     {
         return $this->next('PU', Pickup::class, 'pickup_number');
+    }
+
+    /** Nomor siklus mesin sterilisasi, mis. LD-20261203-0001. */
+    public function sterilizationCycle(): string
+    {
+        return $this->next('LD', SterilizationCycle::class, 'cycle_number');
     }
 
     private function next(string $prefix, string $modelClass, string $column): string

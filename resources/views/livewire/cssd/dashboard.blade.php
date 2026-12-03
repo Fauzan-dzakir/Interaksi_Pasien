@@ -115,9 +115,9 @@
         <div class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
             @php
                 $bulkStages = [
-                    \App\Enums\ItemBatchStatus::ReturnedDirty->value => 'Mulai Cuci',
-                    \App\Enums\ItemBatchStatus::DirtyZoneWashing->value => 'Cuci Selesai → Mulai Pengeringan',
-                    \App\Enums\ItemBatchStatus::DirtyZoneDrying->value => 'Pengeringan Selesai',
+                    \App\Enums\PackageStatus::ReturnedDirty->value => 'Mulai Cuci',
+                    \App\Enums\PackageStatus::DirtyZoneWashing->value => 'Cuci Selesai → Mulai Pengeringan',
+                    \App\Enums\PackageStatus::DirtyZoneDrying->value => 'Pengeringan Selesai',
                 ];
             @endphp
             @foreach ($stageBreakdown as $row)

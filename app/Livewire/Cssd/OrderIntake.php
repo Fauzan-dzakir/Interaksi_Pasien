@@ -2,20 +2,20 @@
 
 namespace App\Livewire\Cssd;
 
-use App\Enums\BatchQcStage;
-use App\Enums\BatchType;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageQcStage;
+use App\Enums\PackageType;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Models\DeliveryOrder;
 use App\Models\InstrumentSet;
 use App\Models\Item;
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use Livewire\Component;
 
 /**
- * Pendataan fisik isi kiriman ("Pendataan Batch per Order dari Unit").
+ * Pendataan fisik isi kiriman ("Pendataan Paket per Order dari Unit").
  * Dua jalur sesuai alur: Per Set atau Per Barang.
  */
 class OrderIntake extends Component
@@ -38,13 +38,60 @@ class OrderIntake extends Component
     public function addLine(): void
     {
         $this->lines[] = [
-            'line_type' => BatchType::Set->value,
+            'line_type' => PackageType::Set->value,
             'instrument_set_id' => '',
             'item_id' => '',
             'quantity' => 1,
             'notes' => '',
             'set_checks' => [],
         ];
+    }
+
+    /**
+     * Isi baris pendataan dari deklarasi unit (paket + katalog), dikelompokkan
+     * per set/alat. Hanya titik awal — petugas WAJIB mengoreksi jumlahnya
+     * sesuai hitung fisik sebelum menyimpan.
+     */
+    public function prefillFromDeclaration(): void
+    {
+        $this->authorize('recordIntake', $this->order);
+
+        $rows = [];
+        $add = function (string $type, ?int $setId, ?int $itemId, int $qty) use (&$rows) {
+            $key = $type.'-'.($setId ?? $itemId);
+            $rows[$key] ??= ['type' => $type, 'set' => $setId, 'item' => $itemId, 'qty' => 0];
+            $rows[$key]['qty'] += $qty;
+        };
+
+        foreach ($this->order->declaredPackages as $package) {
+            $add($package->package_type->value, $package->instrument_set_id, $package->item_id, 1);
+        }
+
+        foreach ($this->order->declaredItems as $declared) {
+            $add($declared->package_type->value, $declared->instrument_set_id, $declared->item_id, $declared->quantity);
+        }
+
+        if ($rows === []) {
+            return;
+        }
+
+        $this->lines = [];
+        foreach (array_values($rows) as $index => $row) {
+            $this->lines[] = [
+                'line_type' => $row['type'],
+                'instrument_set_id' => $row['set'] ? (string) $row['set'] : '',
+                'item_id' => $row['item'] ? (string) $row['item'] : '',
+                'quantity' => $row['qty'],
+                'notes' => '',
+                'set_checks' => [],
+            ];
+
+            if ($row['type'] === PackageType::Set->value) {
+                $this->syncSetChecks($index, $row['set']);
+            }
+        }
+
+        session()->flash('status', 'Baris pendataan diisi dari deklarasi unit. Cocokkan dengan hitung fisik sebelum menyimpan.');
     }
 
     public function removeLine(int $index): void
@@ -109,26 +156,26 @@ class OrderIntake extends Component
      * belum ditempel barcode fisik (baru ditempel saat Packaging), jadi
      * memang tidak masuk akal disuruh discan/dibuka satu-satu.
      *
-     * @return array<string, ItemBatchStatus>
+     * @return array<string, PackageStatus>
      */
     private function bulkAdvanceTargets(): array
     {
         return [
-            ItemBatchStatus::ReturnedDirty->value => ItemBatchStatus::DirtyZoneWashing,
-            ItemBatchStatus::DirtyZoneWashing->value => ItemBatchStatus::DirtyZoneDrying,
-            ItemBatchStatus::DirtyZoneDrying->value => ItemBatchStatus::CleanlinessCheckPending,
+            PackageStatus::ReturnedDirty->value => PackageStatus::DirtyZoneWashing,
+            PackageStatus::DirtyZoneWashing->value => PackageStatus::DirtyZoneDrying,
+            PackageStatus::DirtyZoneDrying->value => PackageStatus::CleanlinessCheckPending,
         ];
     }
 
     /**
      * Pindahkan SEKALIGUS seluruh alat pada order ini yang masih berada di
      * $fromStatus ke tahap berikutnya. Tiap alat tetap dapat baris jejak
-     * audit sendiri (pelaku, jam, metode) lewat ItemBatchTransitionService —
+     * audit sendiri (pelaku, jam, metode) lewat PackageTransitionService —
      * cuma dipicu satu tombol untuk semua, bukan satu-satu buka detail alat.
      */
-    public function advanceZoneGroup(string $fromStatus, ItemBatchTransitionService $transitions, DeliveryOrderService $orders): void
+    public function advanceZoneGroup(string $fromStatus, PackageTransitionService $transitions, DeliveryOrderService $orders): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
         $targets = $this->bulkAdvanceTargets();
 
@@ -139,11 +186,11 @@ class OrderIntake extends Component
         $target = $targets[$fromStatus];
         $user = auth()->user();
 
-        $batches = $this->order->itemBatches()->where('status', $fromStatus)->get();
+        $packages = $this->order->packages()->where('status', $fromStatus)->get();
 
         $moved = 0;
-        foreach ($batches as $batch) {
-            if ($transitions->transition($batch, $target, $user, ScanInputMethod::Manual, 'Tindakan massal per order')) {
+        foreach ($packages as $package) {
+            if ($transitions->transition($package, $target, $user, ScanInputMethod::Manual, 'Tindakan massal per order')) {
                 $moved++;
             }
         }
@@ -170,11 +217,11 @@ class OrderIntake extends Component
 
         $payload = collect($this->lines)->map(fn (array $row) => [
             'line_type' => $row['line_type'],
-            'instrument_set_id' => $row['line_type'] === BatchType::Set->value ? (int) $row['instrument_set_id'] : null,
-            'item_id' => $row['line_type'] === BatchType::Individual->value ? (int) $row['item_id'] : null,
+            'instrument_set_id' => $row['line_type'] === PackageType::Set->value ? (int) $row['instrument_set_id'] : null,
+            'item_id' => $row['line_type'] === PackageType::Individual->value ? (int) $row['item_id'] : null,
             'quantity' => (int) $row['quantity'],
             'notes' => $row['notes'] ?: null,
-            'set_checks' => $row['line_type'] === BatchType::Set->value ? ($row['set_checks'] ?? []) : [],
+            'set_checks' => $row['line_type'] === PackageType::Set->value ? ($row['set_checks'] ?? []) : [],
         ])->all();
 
         $service->recordIntake($this->order, auth()->user(), $payload);
@@ -200,7 +247,7 @@ class OrderIntake extends Component
 
         // Kolom yang wajib diisi berbeda tergantung jalur pendataan tiap baris.
         foreach ($this->lines as $index => $row) {
-            if (($row['line_type'] ?? null) === BatchType::Set->value) {
+            if (($row['line_type'] ?? null) === PackageType::Set->value) {
                 $rules["lines.{$index}.instrument_set_id"] = ['required', 'exists:instrument_sets,id'];
             } else {
                 $rules["lines.{$index}.item_id"] = ['required', 'exists:items,id'];
@@ -237,21 +284,22 @@ class OrderIntake extends Component
             // Alat yang lagi menunggu checklist QC dinaikkan ke atas — itu pekerjaan
             // yang menahan alur, supaya tim di zona terkait langsung tahu alat mana
             // yang perlu ditindaklanjuti tanpa harus menyisir seluruh daftar.
-            'batches' => $this->order->itemBatches()->with(['instrumentSet', 'item'])->orderBy('public_code')->get()
-                ->sortBy(fn ($batch) => BatchQcStage::forStatus($batch->status) ? 0 : 1)
+            'packages' => $this->order->packages()->with(['instrumentSet', 'item'])->orderBy('public_code')->get()
+                ->sortBy(fn ($package) => PackageQcStage::forStatus($package->status) ? 0 : 1)
                 ->values(),
             // Deklarasi unit saat membuat order — rujukan pembanding SAJA untuk hitung
             // fisik CSSD, bukan pengganti pendataan resmi (yang tetap dilakukan di bawah).
-            'declaredBatches' => $this->order->declaredBatches()->with(['instrumentSet', 'item'])->get(),
+            'declaredPackages' => $this->order->declaredPackages()->with(['instrumentSet', 'item'])->get(),
+            'declaredItems' => $this->order->declaredItems()->with(['instrumentSet', 'item'])->get(),
             // Ringkasan per tahap linear di zona kotor — belum ada barcode fisik di
             // titik ini, jadi ditampilkan sebagai jumlah per tahap + satu tombol
             // pindah massal, bukan daftar per-alat yang harus dibuka satu-satu.
-            'dirtyZoneGroups' => $this->order->itemBatches()
+            'dirtyZoneGroups' => $this->order->packages()
                 ->whereIn('status', array_keys($this->bulkAdvanceTargets()))
                 ->get()
-                ->groupBy(fn (ItemBatch $b) => $b->status->value)
+                ->groupBy(fn (Package $b) => $b->status->value)
                 ->map(fn ($group, $statusValue) => [
-                    'status' => ItemBatchStatus::from($statusValue),
+                    'status' => PackageStatus::from($statusValue),
                     'count' => $group->count(),
                 ])
                 ->sortBy(fn (array $g) => array_search($g['status']->value, array_keys($this->bulkAdvanceTargets())))

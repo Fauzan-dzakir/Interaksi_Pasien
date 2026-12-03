@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['item_batch_id', 'item_id', 'is_used', 'marked_by_user_id', 'marked_at'])]
-class ItemBatchUsageMark extends Model
+#[Fillable(['package_id', 'item_id', 'is_used', 'marked_by_user_id', 'marked_at'])]
+class PackageUsageMark extends Model
 {
     protected function casts(): array
     {
@@ -17,9 +17,9 @@ class ItemBatchUsageMark extends Model
         ];
     }
 
-    public function itemBatch(): BelongsTo
+    public function package(): BelongsTo
     {
-        return $this->belongsTo(ItemBatch::class);
+        return $this->belongsTo(Package::class);
     }
 
     public function item(): BelongsTo

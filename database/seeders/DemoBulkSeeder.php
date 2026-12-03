@@ -3,17 +3,17 @@
 namespace Database\Seeders;
 
 use App\Enums\DeliveryMethod;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Enums\ScanStation;
 use App\Enums\UserRole;
 use App\Models\InstrumentSet;
 use App\Models\Item;
-use App\Models\ItemBatchUsageMark;
+use App\Models\PackageUsageMark;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PickupService;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -52,7 +52,7 @@ class DemoBulkSeeder extends Seeder
 
     public function run(
         DeliveryOrderService $orders,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         PickupService $pickups,
     ): void {
         $cssd = User::where('role', UserRole::CssdStaff)->firstOrFail();
@@ -96,14 +96,14 @@ class DemoBulkSeeder extends Seeder
 
             $orders->recordIntake($order, $cssd, $lines);
             $order->refresh();
-            $batches = $order->itemBatches;
+            $packages = $order->packages;
 
             if ($stage === 'processing') {
                 // Berhenti di tahap acak zona kotor/bersih supaya semua zona ada isinya.
                 $stopAt = random_int(1, 5);
                 foreach (array_slice(self::STATIONS, 0, $stopAt) as $station) {
-                    foreach ($batches as $batch) {
-                        $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                    foreach ($packages as $package) {
+                        $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                     }
                 }
                 $orders->syncStatus($order->fresh(), $cssd);
@@ -114,14 +114,14 @@ class DemoBulkSeeder extends Seeder
             if ($stage === 'lost' || $stage === 'retired') {
                 // Sebagian alat diproses penuh, satu ditandai hilang/rusak lewat Koreksi Admin.
                 foreach (self::STATIONS as $station) {
-                    foreach ($batches as $batch) {
-                        $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                    foreach ($packages as $package) {
+                        $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                     }
                 }
 
-                $target = $stage === 'lost' ? ItemBatchStatus::Lost : ItemBatchStatus::Retired;
+                $target = $stage === 'lost' ? PackageStatus::Lost : PackageStatus::Retired;
                 $transitions->adminOverride(
-                    $batches->first(),
+                    $packages->first(),
                     $target,
                     $cssd,
                     $stage === 'lost' ? 'Tidak ditemukan saat stock opname rutin.' : 'Rusak permanen, tidak layak pakai lagi.',
@@ -132,10 +132,10 @@ class DemoBulkSeeder extends Seeder
                 continue;
             }
 
-            // ready / delivered: semua batch lolos sampai gudang steril.
+            // ready / delivered: semua paket lolos sampai gudang steril.
             foreach (self::STATIONS as $station) {
-                foreach ($batches as $batch) {
-                    $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                foreach ($packages as $package) {
+                    $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                 }
             }
             $orders->syncStatus($order->fresh(), $cssd);
@@ -148,7 +148,7 @@ class DemoBulkSeeder extends Seeder
             $pickup = $pickups->dispatch(
                 staff: $cssd,
                 unitId: $unit->id,
-                batchIds: $batches->pluck('id')->all(),
+                packageIds: $packages->pluck('id')->all(),
                 method: DeliveryMethod::UnitPickup,
             );
             $pickups->confirmReceipt($pickup, $nakes);
@@ -164,7 +164,7 @@ class DemoBulkSeeder extends Seeder
      * beberapa dibiarkan "belum dipakai" — supaya menu Pendataan Alat di Unit
      * dan checklist "Rincian Alat yang Dikirim" langsung ada isinya untuk dicoba.
      */
-    private function seedIbsUsageDemo(User $cssd, ItemBatchTransitionService $transitions): void
+    private function seedIbsUsageDemo(User $cssd, PackageTransitionService $transitions): void
     {
         $ibs = Unit::where('code', 'IBS')->firstOrFail();
         $nakes = User::where('unit_id', $ibs->id)->where('role', UserRole::Nakes)->first();
@@ -187,40 +187,40 @@ class DemoBulkSeeder extends Seeder
         ]);
 
         $order->refresh();
-        $batches = $order->itemBatches;
+        $packages = $order->packages;
 
         foreach (self::STATIONS as $station) {
-            foreach ($batches as $batch) {
-                $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+            foreach ($packages as $package) {
+                $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
             }
         }
 
         $pickup = app(PickupService::class)->dispatch(
             staff: $cssd,
             unitId: $ibs->id,
-            batchIds: $batches->pluck('id')->all(),
+            packageIds: $packages->pluck('id')->all(),
             method: DeliveryMethod::UnitPickup,
         );
         app(PickupService::class)->confirmReceipt($pickup, $nakes);
 
         // Tandai sebagian dipakai (in_use) supaya "Alat Kotor" & checklist order ada isinya,
         // sisanya dibiarkan "belum dipakai" (picked_up) supaya Pendataan Alat di Unit juga ada isinya.
-        foreach ($batches as $index => $batch) {
+        foreach ($packages as $index => $package) {
             if ($index % 2 !== 0) {
                 continue;
             }
 
-            if ($batch->batch_type === \App\Enums\BatchType::Set) {
-                $batch->load('instrumentSet.items');
-                foreach ($batch->instrumentSet->items as $setItem) {
-                    ItemBatchUsageMark::updateOrCreate(
-                        ['item_batch_id' => $batch->id, 'item_id' => $setItem->id],
+            if ($package->package_type === \App\Enums\PackageType::Set) {
+                $package->load('instrumentSet.items');
+                foreach ($package->instrumentSet->items as $setItem) {
+                    PackageUsageMark::updateOrCreate(
+                        ['package_id' => $package->id, 'item_id' => $setItem->id],
                         ['is_used' => true, 'marked_by_user_id' => $nakes->id, 'marked_at' => now()],
                     );
                 }
             }
 
-            $transitions->transition($batch, ItemBatchStatus::InUse, $nakes, ScanInputMethod::HidScanner, 'Demo — Pendataan Alat di Unit');
+            $transitions->transition($package, PackageStatus::InUse, $nakes, ScanInputMethod::HidScanner, 'Demo — Pendataan Alat di Unit');
         }
     }
 

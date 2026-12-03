@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Enums\BatchQcStage;
+use App\Enums\PackageQcStage;
 use App\Enums\DeliveryMethod;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\MaterialSensitivity;
 use App\Enums\ScanInputMethod;
 use App\Enums\ScanStation;
@@ -13,13 +13,13 @@ use App\Enums\UnitType;
 use App\Enums\UserRole;
 use App\Models\InstrumentSet;
 use App\Models\Item;
-use App\Models\ItemBatch;
-use App\Models\ItemBatchStageCheck;
-use App\Models\ItemBatchUsageMark;
+use App\Models\Package;
+use App\Models\PackageStageCheck;
+use App\Models\PackageUsageMark;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PickupService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -32,7 +32,7 @@ class FinalSimulationSeeder extends Seeder
 
     public function run(
         DeliveryOrderService $orders,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         PickupService $pickups,
     ): void {
         // 1. Truncate tables securely
@@ -43,11 +43,11 @@ class FinalSimulationSeeder extends Seeder
         // jadi sampah yatim piatu menunjuk ke data yang sudah dihapus. Dilengkapi supaya
         // "buang semua data" ini benar-benar bersih total, bukan cuma sebagian.
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('item_batch_stage_checks')->truncate();
-        DB::table('item_batch_usage_marks')->truncate();
-        DB::table('delivery_order_declared_batches')->truncate();
-        DB::table('item_batch_supersessions')->truncate();
-        DB::table('item_batch_events')->truncate();
+        DB::table('package_stage_checks')->truncate();
+        DB::table('package_usage_marks')->truncate();
+        DB::table('delivery_order_declared_packages')->truncate();
+        DB::table('package_supersessions')->truncate();
+        DB::table('package_events')->truncate();
         DB::table('delivery_order_events')->truncate();
         DB::table('pickup_items')->truncate();
         DB::table('pickup_location_requests')->truncate();
@@ -55,7 +55,7 @@ class FinalSimulationSeeder extends Seeder
         DB::table('delivery_order_line_item_checks')->truncate();
         DB::table('delivery_order_lines')->truncate();
         DB::table('delivery_orders')->truncate();
-        DB::table('item_batches')->truncate();
+        DB::table('packages')->truncate();
         DB::table('pickups')->truncate();
         DB::table('pickup_locations')->truncate();
         DB::table('instrument_sets')->truncate();
@@ -216,7 +216,7 @@ class FinalSimulationSeeder extends Seeder
         array $units,
         array $items,
         DeliveryOrderService $orders,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         PickupService $pickups,
     ): void {
         $cssd = User::where('role', UserRole::CssdStaff)->first();
@@ -309,14 +309,14 @@ class FinalSimulationSeeder extends Seeder
 
             $orders->recordIntake($order, $cssd, $this->randomLines($itemCodes, $items, $setCodes));
             $order->refresh();
-            $batches = $order->itemBatches;
+            $packages = $order->packages;
 
             if ($recipe['stage'] === 'processing') {
                 $stopAt = $recipe['stopAt'] ?? random_int(1, 7);
 
                 foreach (array_slice($stations, 0, $stopAt) as $station) {
-                    foreach ($batches as $batch) {
-                        $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                    foreach ($packages as $package) {
+                        $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                     }
                 }
 
@@ -327,14 +327,14 @@ class FinalSimulationSeeder extends Seeder
 
             if ($recipe['stage'] === 'lost' || $recipe['stage'] === 'retired') {
                 foreach ($stations as $station) {
-                    foreach ($batches as $batch) {
-                        $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                    foreach ($packages as $package) {
+                        $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                     }
                 }
 
-                $target = $recipe['stage'] === 'lost' ? ItemBatchStatus::Lost : ItemBatchStatus::Retired;
+                $target = $recipe['stage'] === 'lost' ? PackageStatus::Lost : PackageStatus::Retired;
                 $transitions->adminOverride(
-                    $batches->first(),
+                    $packages->first(),
                     $target,
                     $cssd,
                     $recipe['stage'] === 'lost' ? 'Tidak ditemukan saat stock opname rutin.' : 'Rusak permanen, tidak layak pakai lagi.',
@@ -345,17 +345,17 @@ class FinalSimulationSeeder extends Seeder
                 continue;
             }
 
-            // ready / delivered — semua batch diproses penuh sampai gudang steril.
+            // ready / delivered — semua paket diproses penuh sampai gudang steril.
             foreach ($stations as $station) {
-                foreach ($batches as $batch) {
-                    $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+                foreach ($packages as $package) {
+                    $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
                 }
             }
             $orders->syncStatus($order->fresh(), $cssd);
 
             if ($recipe['expireSterile'] ?? false) {
-                foreach ($batches as $batch) {
-                    $batch->forceFill(['sterilization_expired_at' => now()->subDays(random_int(5, 40))])->save();
+                foreach ($packages as $package) {
+                    $package->forceFill(['sterilization_expired_at' => now()->subDays(random_int(5, 40))])->save();
                 }
             }
 
@@ -366,7 +366,7 @@ class FinalSimulationSeeder extends Seeder
             // delivered: IBS DIANTAR CSSD (mirip alur jemput alat kotor ke IBS),
             // unit lain AMBIL SENDIRI — asimetri yang sama seperti arah kotor.
             $method = $unit->type === UnitType::IbsOk ? DeliveryMethod::DirectDelivery : DeliveryMethod::UnitPickup;
-            $pickup = $pickups->dispatch(staff: $cssd, unitId: $unit->id, batchIds: $batches->pluck('id')->all(), method: $method);
+            $pickup = $pickups->dispatch(staff: $cssd, unitId: $unit->id, packageIds: $packages->pluck('id')->all(), method: $method);
             $pickups->confirmReceipt($pickup, $nakes);
         }
 
@@ -440,7 +440,7 @@ class FinalSimulationSeeder extends Seeder
         Unit $unit,
         User $cssd,
         DeliveryOrderService $orders,
-        ItemBatchTransitionService $transitions,
+        PackageTransitionService $transitions,
         PickupService $pickups,
         array $itemCodes,
         array $items,
@@ -460,60 +460,60 @@ class FinalSimulationSeeder extends Seeder
 
         $orders->recordIntake($order, $cssd, $this->randomLines($itemCodes, $items, $setCodes));
         $order->refresh();
-        $batches = $order->itemBatches;
+        $packages = $order->packages;
 
         foreach ($this->cssdStations() as $station) {
-            foreach ($batches as $batch) {
-                $transitions->transition($batch, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
+            foreach ($packages as $package) {
+                $transitions->transition($package, $station->targetStatus(), $cssd, ScanInputMethod::HidScanner, $station->label());
             }
         }
 
         $method = $unit->type === UnitType::IbsOk ? DeliveryMethod::DirectDelivery : DeliveryMethod::UnitPickup;
-        $pickup = $pickups->dispatch(staff: $cssd, unitId: $unit->id, batchIds: $batches->pluck('id')->all(), method: $method);
+        $pickup = $pickups->dispatch(staff: $cssd, unitId: $unit->id, packageIds: $packages->pluck('id')->all(), method: $method);
         $pickups->confirmReceipt($pickup, $nakes);
 
         // Tandai sebagian dipakai (in_use) supaya "Alat Kotor" & checklist order ada isinya,
         // sisanya dibiarkan "belum dipakai" (picked_up) supaya Pendataan Alat di Unit juga ada isinya.
-        foreach ($batches as $index => $batch) {
+        foreach ($packages as $index => $package) {
             if ($index % 2 !== 0) {
                 continue;
             }
 
-            if ($batch->batch_type === \App\Enums\BatchType::Set) {
-                $batch->load('instrumentSet.items');
-                foreach ($batch->instrumentSet->items as $setItem) {
-                    ItemBatchUsageMark::updateOrCreate(
-                        ['item_batch_id' => $batch->id, 'item_id' => $setItem->id],
+            if ($package->package_type === \App\Enums\PackageType::Set) {
+                $package->load('instrumentSet.items');
+                foreach ($package->instrumentSet->items as $setItem) {
+                    PackageUsageMark::updateOrCreate(
+                        ['package_id' => $package->id, 'item_id' => $setItem->id],
                         ['is_used' => true, 'marked_by_user_id' => $nakes->id, 'marked_at' => now()],
                     );
                 }
             }
 
-            $transitions->transition($batch, ItemBatchStatus::InUse, $nakes, ScanInputMethod::HidScanner, 'Demo — Pendataan Alat di Unit');
+            $transitions->transition($package, PackageStatus::InUse, $nakes, ScanInputMethod::HidScanner, 'Demo — Pendataan Alat di Unit');
         }
     }
 
     /** Contoh riwayat Checklist QC (Dekontaminasi/Steril) pada beberapa alat yang sudah lewat tahap itu. */
     private function seedQcHistorySample(User $cssd): void
     {
-        $sampleBatches = ItemBatch::whereIn('status', [
-            ItemBatchStatus::InStorage, ItemBatchStatus::ReadyForPickup,
-            ItemBatchStatus::PickedUp, ItemBatchStatus::InUse,
+        $samplePackages = Package::whereIn('status', [
+            PackageStatus::InStorage, PackageStatus::ReadyForPickup,
+            PackageStatus::PickedUp, PackageStatus::InUse,
         ])->inRandomOrder()->limit(6)->get();
 
-        foreach ($sampleBatches as $i => $batch) {
-            $stage = $i % 2 === 0 ? BatchQcStage::Dekontaminasi : BatchQcStage::Steril;
+        foreach ($samplePackages as $i => $package) {
+            $stage = $i % 2 === 0 ? PackageQcStage::Dekontaminasi : PackageQcStage::Steril;
 
             foreach ($stage->items() as $item) {
-                ItemBatchStageCheck::create([
-                    'item_batch_id' => $batch->id,
+                PackageStageCheck::create([
+                    'package_id' => $package->id,
                     'stage' => $stage->value,
                     'item_key' => $item['key'],
                     'item_label' => $item['label'],
                     'is_present' => true,
                     'note' => null,
                     'recorded_by_user_id' => $cssd->id,
-                    'recorded_at' => $batch->status_changed_at ?? now(),
+                    'recorded_at' => $package->status_changed_at ?? now(),
                 ]);
             }
         }

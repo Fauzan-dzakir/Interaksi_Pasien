@@ -27,6 +27,9 @@ class InstrumentSetManager extends Component
 
     public string $description = '';
 
+    /** Metode default set; petugas CSSD tetap bisa mengganti per paket. */
+    public string $sterilization_method = '';
+
     public bool $is_active = true;
 
     /** @var array<int, array{item_id: string, quantity: int}> Komposisi isi set. */
@@ -51,6 +54,7 @@ class InstrumentSetManager extends Component
         $this->code = $set->code;
         $this->name = $set->name;
         $this->description = $set->description ?? '';
+        $this->sterilization_method = $set->sterilization_method?->value ?? '';
         $this->is_active = $set->is_active;
 
         $this->setItems = $set->items
@@ -82,6 +86,7 @@ class InstrumentSetManager extends Component
             'code' => ['required', 'string', 'max:32', Rule::unique('instrument_sets', 'code')->ignore($this->editingId)],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'sterilization_method' => ['nullable', Rule::enum(\App\Enums\SterilizationMethod::class)],
             'is_active' => ['boolean'],
             'setItems' => ['array'],
             'setItems.*.item_id' => ['required', 'exists:items,id'],
@@ -104,6 +109,7 @@ class InstrumentSetManager extends Component
             'code' => $data['code'],
             'name' => $data['name'],
             'description' => $data['description'] ?: null,
+            'sterilization_method' => $data['sterilization_method'] ?: null,
             'is_active' => $data['is_active'],
         ]);
 
@@ -136,7 +142,7 @@ class InstrumentSetManager extends Component
 
     protected function resetForm(): void
     {
-        $this->reset(['editingId', 'code', 'name', 'description', 'is_active', 'setItems']);
+        $this->reset(['editingId', 'code', 'name', 'description', 'sterilization_method', 'is_active', 'setItems']);
         $this->is_active = true;
         $this->setItems = [];
         $this->resetErrorBag();
@@ -157,6 +163,7 @@ class InstrumentSetManager extends Component
         return view('livewire.admin.instrument-set-manager', [
             'sets' => $sets,
             'itemOptions' => Item::active()->orderBy('code')->get(['id', 'code', 'name']),
+            'sterilizationOptions' => \App\Enums\SterilizationMethod::options(),
         ]);
     }
 }

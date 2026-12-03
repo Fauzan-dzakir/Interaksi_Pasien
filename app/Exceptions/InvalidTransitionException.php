@@ -2,19 +2,19 @@
 
 namespace App\Exceptions;
 
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use RuntimeException;
 
 /**
- * Dilempar saat scan mencoba memindahkan batch ke tahap yang tidak sah,
+ * Dilempar saat scan mencoba memindahkan paket ke tahap yang tidak sah,
  * mis. alat yang masih di zona kotor discan di stasiun cek label steril.
  * Kegagalan seperti ini WAJIB terlihat jelas oleh petugas — jangan didiamkan.
  */
 class InvalidTransitionException extends RuntimeException
 {
     public function __construct(
-        public readonly ItemBatchStatus $from,
-        public readonly ItemBatchStatus $to,
+        public readonly PackageStatus $from,
+        public readonly PackageStatus $to,
         public readonly string $publicCode,
     ) {
         parent::__construct(sprintf(

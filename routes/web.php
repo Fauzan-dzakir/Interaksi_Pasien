@@ -29,10 +29,10 @@ Route::post('/logout', function (Request $request) {
 
 /*
 | Halaman detail & riwayat satu alat — dibuka semua peran, tapi isinya
-| dibatasi ItemBatchPolicy (Nakes hanya boleh melihat alat unitnya sendiri).
+| dibatasi PackagePolicy (Nakes hanya boleh melihat alat unitnya sendiri).
 */
 Route::middleware('auth')->group(function () {
-    Route::get('/alat/{batch}', Shared\BatchShow::class)->name('batches.show');
+    Route::get('/alat/{package}', Shared\PackageShow::class)->name('packages.show');
     Route::get('/notifikasi', Shared\NotificationCenter::class)->name('notifications');
     Route::get('/panduan', Shared\Guide::class)->name('guide');
 });
@@ -58,6 +58,7 @@ Route::middleware(['auth', 'role:cssd_staff,admin'])->prefix('cssd')->name('cssd
     Route::get('/order', Cssd\OrderQueue::class)->name('orders');
     Route::get('/order/{order}', Cssd\OrderIntake::class)->name('orders.show');
     Route::get('/scan', Cssd\ScanStation::class)->name('scan');
+    Route::get('/siklus-mesin', Cssd\SterilizationCycles::class)->name('cycles');
     Route::get('/label', Cssd\LabelPrint::class)->name('labels');
     Route::get('/ganti-barcode', Cssd\BarcodeReplacement::class)->name('barcode-replacement');
     Route::get('/distribusi', Cssd\Distribution::class)->name('distribution');

@@ -2,23 +2,27 @@
 
 namespace App\Livewire\Unit;
 
-use App\Enums\ItemBatchStatus;
-use App\Enums\ScanInputMethod;
 use App\Exceptions\InvalidTransitionException;
-use App\Models\ItemBatch;
-use App\Services\ItemBatchTransitionService;
+use App\Models\Package;
+use App\Services\PickupService;
 use App\Services\PublicCodeGenerator;
 use Livewire\Component;
 
+/**
+ * Scan label paket saat diantar CSSD ke unit. Satu scan = satu paket diterima.
+ * Serah terima PU-... dan status order ikut diperbarui (lihat
+ * PickupService::confirmPackageReceipt), jadi tidak perlu lagi menekan
+ * "Diterima" di kotak masuk untuk paket yang sudah discan.
+ */
 class ReceiptScan extends Component
 {
     public string $code = '';
-    
+
     public string $feedback = '';
-    
+
     public string $feedbackType = '';
-    
-    public function scan(ItemBatchTransitionService $transitions): void
+
+    public function scan(PickupService $pickups): void
     {
         $code = PublicCodeGenerator::normalize($this->code);
         $this->code = '';
@@ -27,40 +31,36 @@ class ReceiptScan extends Component
             return;
         }
 
-        $batch = ItemBatch::where('public_code', $code)->first();
+        $package = Package::where('public_code', $code)->first();
 
-        if (! $batch) {
+        if (! $package) {
             $this->flash('error', "Kode label {$code} tidak ditemukan.");
+
             return;
         }
-        
-        if ($batch->origin_unit_id !== auth()->user()->unit_id) {
+
+        if ($package->origin_unit_id !== auth()->user()->unit_id) {
             $this->flash('error', "Kode label {$code} bukan milik unit Anda.");
+
             return;
         }
 
         try {
-            // Confirm receipt (transition to PickedUp)
-            $changed = $transitions->transition(
-                $batch,
-                ItemBatchStatus::PickedUp,
-                auth()->user(),
-                ScanInputMethod::HidScanner,
-                'Konfirmasi Penerimaan oleh Unit',
-            );
+            $changed = $pickups->confirmPackageReceipt($package, auth()->user());
         } catch (InvalidTransitionException $e) {
             $this->flash('error', $e->getMessage());
+
             return;
         }
 
         $this->flash(
             $changed ? 'success' : 'info',
             $changed
-                ? "{$batch->displayName()} telah dikonfirmasi diterima di unit."
+                ? "{$package->displayName()} telah dikonfirmasi diterima di unit."
                 : "{$code} sudah berstatus diterima."
         );
     }
-    
+
     private function flash(string $type, string $message): void
     {
         $this->feedbackType = $type;

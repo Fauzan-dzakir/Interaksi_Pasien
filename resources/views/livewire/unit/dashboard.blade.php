@@ -94,17 +94,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($batches as $batch)
-                            <tr wire:key="db-{{ $batch->id }}" class="cursor-pointer"
-                                onclick="window.location='{{ route('batches.show', $batch->id) }}'">
-                                <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
+                        @forelse ($packages as $package)
+                            <tr wire:key="db-{{ $package->id }}" class="cursor-pointer"
+                                onclick="window.location='{{ route('packages.show', $package->id) }}'">
+                                <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
                                 <td>
-                                    <div class="font-medium text-slate-900">{{ $batch->displayName() }}</div>
-                                    <div class="text-xs text-slate-400">{{ $batch->displayQuantity() }}</div>
+                                    <div class="font-medium text-slate-900">{{ $package->displayName() }}</div>
+                                    <div class="text-xs text-slate-400">{{ $package->displayQuantity() }}</div>
                                 </td>
-                                <td><x-state-pill :state="$batch->zone()" /></td>
-                                <td class="text-slate-600">{{ $batch->status->label() }}</td>
-                                <td class="text-xs text-slate-500">{{ $batch->status_changed_at->diffForHumans() }}</td>
+                                <td><x-state-pill :state="$package->zone()" /></td>
+                                <td class="text-slate-600">{{ $package->status->label() }}</td>
+                                <td class="text-xs text-slate-500">{{ $package->status_changed_at->diffForHumans() }}</td>
                             </tr>
                         @empty
                             <x-empty-state colspan="5" title="Belum ada alat sedang diproses"
@@ -125,7 +125,7 @@
                             <span class="font-mono text-xs font-medium text-slate-700">{{ $order->order_number }}</span>
                             <span class="text-xs text-slate-400">{{ $order->sent_at->format('d/m H:i') }}</span>
                         </div>
-                        <div class="mt-1"><x-state-pill :state="$order->status" /></div>
+                        <div class="mt-1"><x-state-pill :state="$order->status" :label="$order->statusLabel()" /></div>
                     </a>
                 @empty
                     <p class="text-sm text-slate-400">Tidak ada order berjalan.</p>

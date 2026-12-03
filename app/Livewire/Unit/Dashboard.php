@@ -3,10 +3,10 @@
 namespace App\Livewire\Unit;
 
 use App\Enums\DeliveryOrderStatus;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ZoneBucket;
 use App\Models\DeliveryOrder;
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Models\Pickup;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -35,7 +35,7 @@ class Dashboard extends Component
     {
         $unitId = auth()->user()->unit_id;
 
-        $activeBatches = ItemBatch::query()
+        $activePackages = Package::query()
             ->forUnit($unitId)
             ->active()
             ->with(['instrumentSet', 'item', 'currentDeliveryOrder'])
@@ -44,27 +44,27 @@ class Dashboard extends Component
 
         $tracked = collect(ZoneBucket::trackedByUnit())->map(fn (ZoneBucket $zone) => [
             'zone' => $zone,
-            'count' => $activeBatches->filter(fn (ItemBatch $b) => $b->zone() === $zone)->count(),
+            'count' => $activePackages->filter(fn (Package $b) => $b->zone() === $zone)->count(),
         ]);
 
-        $filtered = $activeBatches
-            ->when($this->zoneFilter, fn ($batches) => $batches->filter(fn (ItemBatch $b) => $b->zone()->value === $this->zoneFilter))
-            ->when($this->statusFilter, fn ($batches) => $batches->filter(fn (ItemBatch $b) => $b->status->value === $this->statusFilter))
-            ->when($this->search, function ($batches) {
+        $filtered = $activePackages
+            ->when($this->zoneFilter, fn ($packages) => $packages->filter(fn (Package $b) => $b->zone()->value === $this->zoneFilter))
+            ->when($this->statusFilter, fn ($packages) => $packages->filter(fn (Package $b) => $b->status->value === $this->statusFilter))
+            ->when($this->search, function ($packages) {
                 $term = mb_strtolower(trim($this->search));
 
-                return $batches->filter(
-                    fn (ItemBatch $b) => str_contains(mb_strtolower($b->public_code), $term)
+                return $packages->filter(
+                    fn (Package $b) => str_contains(mb_strtolower($b->public_code), $term)
                         || str_contains(mb_strtolower($b->displayName()), $term)
                 );
             });
 
         return view('livewire.unit.dashboard', [
             'trackedZones' => $tracked,
-            'statusOptions' => ItemBatchStatus::options(),
-            'batches' => $filtered->take(60),
-            'totalActive' => $activeBatches->count(),
-            'atUnitCount' => $activeBatches->filter(fn (ItemBatch $b) => $b->zone() === ZoneBucket::AtUnit)->count(),
+            'statusOptions' => PackageStatus::options(),
+            'packages' => $filtered->take(60),
+            'totalActive' => $activePackages->count(),
+            'atUnitCount' => $activePackages->filter(fn (Package $b) => $b->zone() === ZoneBucket::AtUnit)->count(),
             'awaitingIntake' => DeliveryOrder::forUnit($unitId)->awaitingIntake()->count(),
             'awaitingConfirm' => Pickup::forUnit($unitId)->pending()->count(),
             'recentOrders' => DeliveryOrder::forUnit($unitId)

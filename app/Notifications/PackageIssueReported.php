@@ -2,7 +2,7 @@
 
 namespace App\Notifications;
 
-use App\Models\ItemBatch;
+use App\Models\Package;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,12 +11,12 @@ use Illuminate\Notifications\Notification;
  * hilang/rusak (Koreksi Admin) atau tidak lulus uji checklist QC. Tanpa ini,
  * unit tidak akan pernah tahu alatnya bermasalah kecuali bertanya manual ke CSSD.
  */
-class ItemBatchIssueReported extends Notification
+class PackageIssueReported extends Notification
 {
     use Queueable;
 
     public function __construct(
-        public readonly ItemBatch $batch,
+        public readonly Package $package,
         public readonly string $title,
         public readonly string $message,
     ) {}
@@ -34,9 +34,9 @@ class ItemBatchIssueReported extends Notification
             'type' => 'item_issue',
             'title' => $this->title,
             'message' => $this->message,
-            'batch_id' => $this->batch->id,
-            'public_code' => $this->batch->public_code,
-            'url' => route('batches.show', $this->batch->id),
+            'package_id' => $this->package->id,
+            'public_code' => $this->package->public_code,
+            'url' => route('packages.show', $this->package->id),
         ];
     }
 }

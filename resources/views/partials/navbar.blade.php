@@ -12,6 +12,7 @@
                 ['route' => 'admin.items', 'label' => 'Katalog Alat', 'icon' => 'box'],
                 ['route' => 'admin.instrument-sets', 'label' => 'Set Alat', 'icon' => 'layers'],
                 ['route' => 'admin.pickup-locations', 'label' => 'Lokasi Pengambilan', 'icon' => 'pin'],
+                ['route' => 'cssd.cycles', 'label' => 'Mesin & Siklus', 'icon' => 'refresh'],
                 ['route' => 'admin.users', 'label' => 'Pengguna', 'icon' => 'users'],
             ],
             'Bantuan' => [
@@ -26,6 +27,7 @@
             'Transaksi & Proses' => [
                 ['route' => 'cssd.orders', 'label' => 'Order Masuk', 'icon' => 'inbox'],
                 ['route' => 'cssd.scan', 'label' => 'Stasiun Scan', 'icon' => 'scan'],
+                ['route' => 'cssd.cycles', 'label' => 'Siklus Mesin', 'icon' => 'refresh'],
                 ['route' => 'cssd.barcode-replacement', 'label' => 'Ganti Barcode', 'icon' => 'refresh'],
                 ['route' => 'cssd.labels', 'label' => 'Cetak Label', 'icon' => 'printer'],
                 ['route' => 'cssd.distribution', 'label' => 'Distribusi', 'icon' => 'truck'],

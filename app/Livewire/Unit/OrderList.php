@@ -33,7 +33,7 @@ class OrderList extends Component
         $orders = DeliveryOrder::query()
             ->forUnit(auth()->user()->unit_id)
             ->with(['submittedBy', 'intakeRecordedBy'])
-            ->withCount(['lines', 'itemBatches'])
+            ->withCount(['lines', 'packages'])
             ->when($this->search, fn ($q) => $q->where(function ($sub) {
                 $sub->where('order_number', 'like', "%{$this->search}%")
                     ->orWhere('courier_name', 'like', "%{$this->search}%");

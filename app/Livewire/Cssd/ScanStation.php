@@ -2,15 +2,17 @@
 
 namespace App\Livewire\Cssd;
 
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Enums\ScanStation as Station;
 use App\Exceptions\InvalidTransitionException;
-use App\Models\ItemBatch;
+use App\Models\Package;
+use App\Models\SterilizationCycle;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PublicCodeGenerator;
 use Livewire\Attributes\Url;
+use InvalidArgumentException;
 use Livewire\Component;
 
 /**
@@ -27,6 +29,10 @@ class ScanStation extends Component
 
     public string $code = '';
 
+    /** Siklus mesin tujuan — wajib dipilih di stasiun Sterilisasi. */
+    #[Url(as: 'siklus', keep: false)]
+    public string $cycleId = '';
+
     /** @var array<int, array{status: string, code: string, message: string, at: string}> */
     public array $log = [];
 
@@ -41,7 +47,7 @@ class ScanStation extends Component
      */
     public function handleScan(?string $raw = null, string $method = 'hid_scanner'): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
         $code = PublicCodeGenerator::normalize($raw ?? $this->code);
         $this->code = '';
@@ -53,29 +59,43 @@ class ScanStation extends Component
         $station = $this->station;
         $inputMethod = ScanInputMethod::tryFrom($method) ?? ScanInputMethod::Manual;
 
-        $batch = ItemBatch::where('public_code', $code)->first();
+        $package = Package::where('public_code', $code)->first();
 
-        if (! $batch) {
+        if (! $package) {
             $this->pushLog('error', $code, 'Kode tidak dikenal. Pastikan label discan dengan benar.');
 
             return;
         }
 
-        if (! $batch->status->isActive()) {
-            $this->pushLog('error', $code, "Alat ini berstatus \"{$batch->status->label()}\" dan tidak lagi diproses.");
+        if (! $package->status->isActive()) {
+            $this->pushLog('error', $code, "Alat ini berstatus \"{$package->status->label()}\" dan tidak lagi diproses.");
 
             return;
         }
 
         try {
-            $changed = app(ItemBatchTransitionService::class)->transition(
-                $batch,
-                $station->targetStatus(),
-                auth()->user(),
-                $inputMethod,
-                $station->label(),
-            );
-        } catch (InvalidTransitionException $e) {
+            if ($station === Station::Sterilizing) {
+                // Masuk mesin selalu lewat siklus — supaya tanggal steril, metode,
+                // dan recall bila indikator gagal bisa ditelusuri.
+                $cycle = $this->cycleId ? SterilizationCycle::find($this->cycleId) : null;
+
+                if (! $cycle) {
+                    $this->pushLog('error', $code, 'Pilih siklus mesin yang sedang berjalan dulu (menu Siklus Mesin untuk memulai).');
+
+                    return;
+                }
+
+                $changed = app(PackageTransitionService::class)->loadIntoCycle($package, $cycle, auth()->user(), $inputMethod);
+            } else {
+                $changed = app(PackageTransitionService::class)->transition(
+                    $package,
+                    $station->targetStatus(),
+                    auth()->user(),
+                    $inputMethod,
+                    $station->label(),
+                );
+            }
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             // Ditolak tegas, bukan didiamkan — salah tahap di CSSD berisiko ke pasien.
             $this->pushLog('error', $code, $e->getMessage());
 
@@ -88,11 +108,11 @@ class ScanStation extends Component
             return;
         }
 
-        if ($batch->currentDeliveryOrder) {
-            app(DeliveryOrderService::class)->syncStatus($batch->currentDeliveryOrder, auth()->user());
+        if ($package->currentDeliveryOrder) {
+            app(DeliveryOrderService::class)->syncStatus($package->currentDeliveryOrder, auth()->user());
         }
 
-        $this->pushLog('success', $code, "{$batch->displayName()} → {$station->targetStatus()->label()}");
+        $this->pushLog('success', $code, "{$package->displayName()} → {$station->targetStatus()->label()}");
     }
 
     private function pushLog(string $status, string $code, string $message): void
@@ -117,16 +137,19 @@ class ScanStation extends Component
 
         // Alat yang saat ini berada tepat sebelum tahap stasiun ini — jadi panduan
         // petugas tentang apa yang seharusnya ada di meja mereka.
-        $waitingStatuses = collect(ItemBatchStatus::cases())
-            ->filter(fn (ItemBatchStatus $s) => $s->canTransitionTo($station->targetStatus()))
-            ->map(fn (ItemBatchStatus $s) => $s->value)
+        $waitingStatuses = collect(PackageStatus::cases())
+            ->filter(fn (PackageStatus $s) => $s->canTransitionTo($station->targetStatus()))
+            ->map(fn (PackageStatus $s) => $s->value)
             ->all();
 
         return view('livewire.cssd.scan-station', [
             'stationEnum' => $station,
             'stationOptions' => Station::cases(),
-            'waitingCount' => ItemBatch::whereIn('status', $waitingStatuses)->count(),
-            'atStationCount' => ItemBatch::where('status', $station->targetStatus())->count(),
+            'waitingCount' => Package::whereIn('status', $waitingStatuses)->count(),
+            'atStationCount' => Package::where('status', $station->targetStatus())->count(),
+            'runningCycles' => $station === Station::Sterilizing
+                ? SterilizationCycle::running()->with('sterilizer')->withCount('packages')->orderBy('started_at')->get()
+                : collect(),
         ]);
     }
 }

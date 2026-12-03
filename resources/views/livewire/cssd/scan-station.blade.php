@@ -16,6 +16,28 @@
                     <span class="text-slate-500">Alat akan berpindah ke:</span>
                     <x-state-pill :state="$stationEnum->targetStatus()" />
                 </div>
+
+                @if ($stationEnum === \App\Enums\ScanStation::Sterilizing)
+                    <div class="mt-4">
+                        <label class="field-label" for="cycle">Siklus Mesin Tujuan</label>
+                        @if ($runningCycles->isEmpty())
+                            <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">
+                                Belum ada siklus berjalan. Mulai dulu di
+                                <a href="{{ route('cssd.cycles') }}" wire:navigate class="font-medium underline">Siklus Mesin</a>.
+                            </p>
+                        @else
+                            <select wire:model.live="cycleId" id="cycle" class="field-input">
+                                <option value="">— Pilih siklus —</option>
+                                @foreach ($runningCycles as $cycle)
+                                    <option value="{{ $cycle->id }}">
+                                        {{ $cycle->cycle_number }} · {{ $cycle->sterilizer->name }} ({{ $cycle->method->label() }}) · {{ $cycle->packages_count }} paket
+                                    </option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-slate-500">Paket hanya bisa masuk siklus dengan metode yang sama.</p>
+                        @endif
+                    </div>
+                @endif
             </div>
 
             {{--

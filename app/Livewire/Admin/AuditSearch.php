@@ -2,10 +2,10 @@
 
 namespace App\Livewire\Admin;
 
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ZoneBucket;
-use App\Models\ItemBatch;
-use App\Models\ItemBatchEvent;
+use App\Models\Package;
+use App\Models\PackageEvent;
 use App\Models\Unit;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -50,7 +50,7 @@ class AuditSearch extends Component
 
     public function render()
     {
-        $batches = ItemBatch::query()
+        $packages = Package::query()
             ->with(['instrumentSet', 'item', 'originUnit', 'currentDeliveryOrder'])
             ->when($this->search, function ($q) {
                 $term = trim($this->search);
@@ -66,7 +66,7 @@ class AuditSearch extends Component
             ->when($this->filterStatus, fn ($q) => $q->where('status', $this->filterStatus))
             ->when($this->filterZone, function ($q) {
                 $zone = ZoneBucket::from($this->filterZone);
-                $q->whereIn('status', collect($zone->statuses())->map(fn (ItemBatchStatus $s) => $s->value)->all());
+                $q->whereIn('status', collect($zone->statuses())->map(fn (PackageStatus $s) => $s->value)->all());
             })
             ->when($this->from, fn ($q) => $q->whereDate('status_changed_at', '>=', $this->from))
             ->when($this->to, fn ($q) => $q->whereDate('status_changed_at', '<=', $this->to))
@@ -74,15 +74,15 @@ class AuditSearch extends Component
             ->paginate(20);
 
         return view('livewire.admin.audit-search', [
-            'batches' => $batches,
+            'packages' => $packages,
             'unitOptions' => Unit::orderBy('name')->get(['id', 'name']),
-            'statusOptions' => ItemBatchStatus::options(),
+            'statusOptions' => PackageStatus::options(),
             'zoneOptions' => collect(ZoneBucket::cases())->mapWithKeys(fn (ZoneBucket $z) => [$z->value => $z->label()]),
-            'lostCount' => ItemBatch::where('status', ItemBatchStatus::Lost)->count(),
-            'overrideCount' => ItemBatchEvent::where('is_admin_override', true)->count(),
-            'recentOverrides' => ItemBatchEvent::query()
+            'lostCount' => Package::where('status', PackageStatus::Lost)->count(),
+            'overrideCount' => PackageEvent::where('is_admin_override', true)->count(),
+            'recentOverrides' => PackageEvent::query()
                 ->where('is_admin_override', true)
-                ->with(['actor', 'itemBatch'])
+                ->with(['actor', 'package'])
                 ->latest('occurred_at')
                 ->limit(8)
                 ->get(),

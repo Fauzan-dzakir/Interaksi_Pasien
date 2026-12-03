@@ -2,13 +2,13 @@
 
 namespace App\Livewire\Unit;
 
-use App\Enums\BatchType;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageType;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Exceptions\InvalidTransitionException;
-use App\Models\ItemBatch;
-use App\Models\ItemBatchUsageMark;
-use App\Services\ItemBatchTransitionService;
+use App\Models\Package;
+use App\Models\PackageUsageMark;
+use App\Services\PackageTransitionService;
 use App\Services\PublicCodeGenerator;
 use Livewire\Component;
 
@@ -34,7 +34,7 @@ class UnitInventory extends Component
     public string $feedbackType = '';
 
     /** Scan/ketik kode label untuk menandai SATU alat/set langsung "sedang dipakai". */
-    public function scanUsage(ItemBatchTransitionService $transitions): void
+    public function scanUsage(PackageTransitionService $transitions): void
     {
         $code = PublicCodeGenerator::normalize($this->code);
         $this->code = '';
@@ -45,31 +45,31 @@ class UnitInventory extends Component
 
         $unit = auth()->user()->unit;
 
-        $batch = ItemBatch::where('public_code', $code)
+        $package = Package::where('public_code', $code)
             ->where('origin_unit_id', $unit?->id)
-            ->whereIn('status', [ItemBatchStatus::PickedUp, ItemBatchStatus::InUse])
+            ->whereIn('status', [PackageStatus::PickedUp, PackageStatus::InUse])
             ->with('instrumentSet.items')
             ->first();
 
-        if (! $batch) {
+        if (! $package) {
             $this->flash('error', "Kode {$code} tidak ditemukan di antara alat unit Anda yang belum dikirim balik ke CSSD.");
 
             return;
         }
 
-        if ($batch->status === ItemBatchStatus::InUse) {
-            $this->flash('info', "{$batch->displayName()} ({$code}) sudah ditandai dipakai sebelumnya.");
+        if ($package->status === PackageStatus::InUse) {
+            $this->flash('info', "{$package->displayName()} ({$code}) sudah ditandai dipakai sebelumnya.");
 
             return;
         }
 
         // Untuk set: scan barcode luarnya berarti seluruh isi set dipakai (tray dibuka).
         // Kalau cuma sebagian isi set yang dipakai, tandai lewat checklist di tabel, bukan scan ini.
-        if ($batch->batch_type === BatchType::Set) {
+        if ($package->package_type === PackageType::Set) {
             $now = now();
-            foreach ($batch->instrumentSet->items as $setItem) {
-                ItemBatchUsageMark::updateOrCreate(
-                    ['item_batch_id' => $batch->id, 'item_id' => $setItem->id],
+            foreach ($package->instrumentSet->items as $setItem) {
+                PackageUsageMark::updateOrCreate(
+                    ['package_id' => $package->id, 'item_id' => $setItem->id],
                     ['is_used' => true, 'marked_by_user_id' => auth()->id(), 'marked_at' => $now],
                 );
             }
@@ -77,8 +77,8 @@ class UnitInventory extends Component
 
         try {
             $transitions->transition(
-                $batch,
-                ItemBatchStatus::InUse,
+                $package,
+                PackageStatus::InUse,
                 auth()->user(),
                 ScanInputMethod::HidScanner,
                 'Pendataan Alat di Unit — scan pemakaian',
@@ -89,33 +89,33 @@ class UnitInventory extends Component
             return;
         }
 
-        $this->flash('success', "{$batch->displayName()} ({$code}) ditandai sedang dipakai.");
+        $this->flash('success', "{$package->displayName()} ({$code}) ditandai sedang dipakai.");
     }
 
     /**
      * Alat "Per Barang" — satu QR satu unit fisik, jadi tinggal dibalik antara
      * "Sedang Dipakai" <-> "Sudah Diambil" (belum dipakai).
      */
-    public function toggleIndividualUsage(int $batchId, ItemBatchTransitionService $transitions): void
+    public function toggleIndividualUsage(int $packageId, PackageTransitionService $transitions): void
     {
-        $batch = ItemBatch::where('id', $batchId)
+        $package = Package::where('id', $packageId)
             ->where('origin_unit_id', auth()->user()->unit_id)
             ->firstOrFail();
 
-        $target = $batch->status === ItemBatchStatus::InUse
-            ? ItemBatchStatus::PickedUp
-            : ItemBatchStatus::InUse;
+        $target = $package->status === PackageStatus::InUse
+            ? PackageStatus::PickedUp
+            : PackageStatus::InUse;
 
         try {
             $transitions->transition(
-                $batch,
+                $package,
                 $target,
                 auth()->user(),
                 ScanInputMethod::Manual,
                 'Pendataan Alat di Unit — tandai pemakaian',
             );
         } catch (InvalidTransitionException $e) {
-            $this->addError('batches', $e->getMessage());
+            $this->addError('packages', $e->getMessage());
         }
     }
 
@@ -123,20 +123,20 @@ class UnitInventory extends Component
      * Alat "Per Set" — satu QR mewakili satu set utuh, tapi unit perlu menandai
      * isinya satu per satu (mis. gunting dipakai, needle holder tidak).
      *
-     * SENGAJA tidak langsung memindahkan status batch di sini — kalau langsung
+     * SENGAJA tidak langsung memindahkan status paket di sini — kalau langsung
      * dipindah begitu SATU item dicentang, set itu langsung hilang dari daftar
      * real-time ini (render() cuma tampilkan status PickedUp), padahal petugas
      * belum selesai mencentang sisa isi set yang lain. Perpindahan status baru
      * terjadi lewat confirmSetUsage() setelah petugas menekan tombol konfirmasi.
      */
-    public function toggleSetItemMark(int $batchId, int $itemId): void
+    public function toggleSetItemMark(int $packageId, int $itemId): void
     {
-        $batch = ItemBatch::where('id', $batchId)
+        $package = Package::where('id', $packageId)
             ->where('origin_unit_id', auth()->user()->unit_id)
             ->firstOrFail();
 
-        $mark = ItemBatchUsageMark::firstOrNew([
-            'item_batch_id' => $batch->id,
+        $mark = PackageUsageMark::firstOrNew([
+            'package_id' => $package->id,
             'item_id' => $itemId,
         ]);
 
@@ -149,37 +149,37 @@ class UnitInventory extends Component
     /**
      * Tombol konfirmasi per set — dipencet setelah petugas selesai mencentang
      * isi set yang dipakai (boleh satu atau beberapa sekaligus). Di sinilah
-     * status batch baru benar-benar pindah ke "Sedang Dipakai".
+     * status paket baru benar-benar pindah ke "Sedang Dipakai".
      */
-    public function confirmSetUsage(int $batchId, ItemBatchTransitionService $transitions): void
+    public function confirmSetUsage(int $packageId, PackageTransitionService $transitions): void
     {
-        $batch = ItemBatch::where('id', $batchId)
+        $package = Package::where('id', $packageId)
             ->where('origin_unit_id', auth()->user()->unit_id)
             ->firstOrFail();
 
-        $anyUsed = ItemBatchUsageMark::where('item_batch_id', $batch->id)->where('is_used', true)->exists();
+        $anyUsed = PackageUsageMark::where('package_id', $package->id)->where('is_used', true)->exists();
 
         if (! $anyUsed) {
-            $this->addError('batches', 'Centang minimal satu alat dalam set ini sebelum konfirmasi.');
+            $this->addError('packages', 'Centang minimal satu alat dalam set ini sebelum konfirmasi.');
 
             return;
         }
 
         try {
             $transitions->transition(
-                $batch,
-                ItemBatchStatus::InUse,
+                $package,
+                PackageStatus::InUse,
                 auth()->user(),
                 ScanInputMethod::Manual,
                 'Pendataan Alat di Unit — konfirmasi pemakaian isi set',
             );
         } catch (InvalidTransitionException $e) {
-            $this->addError('batches', $e->getMessage());
+            $this->addError('packages', $e->getMessage());
 
             return;
         }
 
-        $this->flash('success', "{$batch->displayName()} ({$batch->public_code}) ditandai sedang dipakai.");
+        $this->flash('success', "{$package->displayName()} ({$package->public_code}) ditandai sedang dipakai.");
     }
 
     private function flash(string $type, string $message): void
@@ -194,9 +194,9 @@ class UnitInventory extends Component
         $unit = auth()->user()->unit;
 
         return view('livewire.unit.unit-inventory', [
-            'batches' => $unit
-                ? ItemBatch::where('origin_unit_id', $unit->id)
-                    ->where('status', ItemBatchStatus::PickedUp)
+            'packages' => $unit
+                ? Package::where('origin_unit_id', $unit->id)
+                    ->where('status', PackageStatus::PickedUp)
                     ->with(['instrumentSet.items', 'item', 'usageMarks'])
                     ->orderBy('status_changed_at')
                     ->get()

@@ -2,15 +2,16 @@
 
 namespace App\Livewire\Shared;
 
-use App\Enums\BatchQcStage;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageQcStage;
+use App\Enums\PackageStatus;
+use App\Enums\SterilizationMethod;
 use App\Exceptions\InvalidTransitionException;
-use App\Models\ItemBatch;
-use App\Models\ItemBatchStageCheck;
+use App\Models\Package;
+use App\Models\PackageStageCheck;
 use App\Models\User;
-use App\Notifications\ItemBatchIssueReported;
+use App\Notifications\PackageIssueReported;
 use App\Services\DeliveryOrderService;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\QrCodeService;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
@@ -22,15 +23,18 @@ use Livewire\WithFileUploads;
  * menampilkan setiap perpindahan tahap lengkap dengan pelaku, jam, dan metode input,
  * termasuk rantai penggantian barcode lintas siklus.
  */
-class BatchShow extends Component
+class PackageShow extends Component
 {
-    public ItemBatch $batch;
+    public Package $package;
 
     public string $overrideStatus = '';
 
     public string $overrideReason = '';
 
     public bool $showOverride = false;
+
+    /** Metode sterilisasi pilihan petugas untuk paket ini (default dari master). */
+    public string $methodChoice = '';
 
     use WithFileUploads;
 
@@ -41,17 +45,17 @@ class BatchShow extends Component
 
     public string $checklistFailTarget = '';
 
-    public function mount(ItemBatch $batch): void
+    public function mount(Package $package): void
     {
-        $this->authorize('view', $batch);
-        $this->batch = $batch;
+        $this->authorize('view', $package);
+        $this->package = $package;
 
         $this->resetChecklist();
     }
 
     private function resetChecklist(): void
     {
-        $stage = BatchQcStage::forStatus($this->batch->status);
+        $stage = PackageQcStage::forStatus($this->package->status);
 
         $this->checklist = $stage
             ? collect($stage->items())->map(fn (array $item) => [
@@ -75,11 +79,11 @@ class BatchShow extends Component
      * tidak ada tahap mundur yang relevan di sistem ini, alat tetap di tahap
      * sekarang dan checklist ini jadi catatan untuk ditindaklanjuti manual.
      */
-    public function submitChecklist(ItemBatchTransitionService $transitions, DeliveryOrderService $orders): void
+    public function submitChecklist(PackageTransitionService $transitions, DeliveryOrderService $orders): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
-        $stage = BatchQcStage::forStatus($this->batch->status);
+        $stage = PackageQcStage::forStatus($this->package->status);
 
         if (! $stage) {
             return;
@@ -101,7 +105,7 @@ class BatchShow extends Component
 
         if ($failedItems->isNotEmpty() && count($failTargets) > 1) {
             $this->validate([
-                'checklistFailTarget' => ['required', 'in:'.collect($failTargets)->map(fn (ItemBatchStatus $s) => $s->value)->implode(',')],
+                'checklistFailTarget' => ['required', 'in:'.collect($failTargets)->map(fn (PackageStatus $s) => $s->value)->implode(',')],
             ], [], ['checklistFailTarget' => 'tahap tujuan']);
         }
 
@@ -109,8 +113,8 @@ class BatchShow extends Component
         $user = auth()->user();
 
         foreach ($this->checklist as $row) {
-            ItemBatchStageCheck::create([
-                'item_batch_id' => $this->batch->id,
+            PackageStageCheck::create([
+                'package_id' => $this->package->id,
                 'stage' => $stage->value,
                 'item_key' => $row['key'],
                 'item_label' => $row['label'],
@@ -128,7 +132,7 @@ class BatchShow extends Component
             $names = $failedItems->pluck('label')->implode(', ');
             $summary = "Checklist QC {$stage->label()}: tidak sesuai pada {$names}.";
             $target = count($failTargets) > 1
-                ? ItemBatchStatus::from($this->checklistFailTarget)
+                ? PackageStatus::from($this->checklistFailTarget)
                 : $failTargets[0];
         } else {
             // Tidak ada tahap mundur yang relevan — status tidak berubah, hanya dicatat.
@@ -142,7 +146,7 @@ class BatchShow extends Component
 
         try {
             $transitions->transition(
-                $this->batch,
+                $this->package,
                 $target,
                 $user,
                 \App\Enums\ScanInputMethod::Manual,
@@ -155,15 +159,15 @@ class BatchShow extends Component
             return;
         }
 
-        if ($this->batch->currentDeliveryOrder) {
-            $orders->syncStatus($this->batch->currentDeliveryOrder, $user);
+        if ($this->package->currentDeliveryOrder) {
+            $orders->syncStatus($this->package->currentDeliveryOrder, $user);
         }
 
         if ($failedItems->isNotEmpty()) {
             $this->notifyOriginUnitOfFailedChecklist($stage->label(), $failedItems->pluck('label')->implode(', '));
         }
 
-        $this->batch->refresh();
+        $this->package->refresh();
         $this->resetChecklist();
 
         session()->flash('status', $failedItems->isEmpty()
@@ -175,34 +179,41 @@ class BatchShow extends Component
     {
         $this->notifyOriginUnit(
             'Alat tidak lulus uji '.$stageLabel,
-            "{$this->batch->displayName()} ({$this->batch->public_code}) tidak lulus uji {$stageLabel} pada: {$failedNames}. Alat dikembalikan untuk diproses ulang.",
+            "{$this->package->displayName()} ({$this->package->public_code}) tidak lulus uji {$stageLabel} pada: {$failedNames}. Alat dikembalikan untuk diproses ulang.",
         );
     }
 
     /** Beri tahu unit pemilik alat — dipakai untuk kejadian yang perlu diketahui unit (hilang/rusak/gagal uji). */
     private function notifyOriginUnit(string $title, string $message): void
     {
-        if (! $this->batch->origin_unit_id) {
+        if (! $this->package->origin_unit_id) {
             return;
         }
 
-        $recipients = User::active()->where('unit_id', $this->batch->origin_unit_id)->get();
+        $recipients = User::active()->where('unit_id', $this->package->origin_unit_id)->get();
 
         if ($recipients->isNotEmpty()) {
-            Notification::send($recipients, new ItemBatchIssueReported($this->batch, $title, $message));
+            Notification::send($recipients, new PackageIssueReported($this->package, $title, $message));
         }
     }
 
     /** Jalur kegagalan QC yang butuh penilaian petugas CSSD. */
-    public function moveTo(string $status, ItemBatchTransitionService $transitions, DeliveryOrderService $orders): void
+    public function moveTo(string $status, PackageTransitionService $transitions, DeliveryOrderService $orders): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
-        $target = ItemBatchStatus::from($status);
+        $target = PackageStatus::from($status);
+
+        // Masuk mesin wajib lewat siklus supaya tanggal steril & recall tercatat.
+        if ($target === PackageStatus::Sterilizing) {
+            $this->addError('action', 'Masukkan ke mesin lewat Stasiun Scan tahap "Sterilisasi" dengan memilih siklus mesin.');
+
+            return;
+        }
 
         try {
             $transitions->transition(
-                $this->batch,
+                $this->package,
                 $target,
                 auth()->user(),
                 \App\Enums\ScanInputMethod::Manual,
@@ -214,11 +225,11 @@ class BatchShow extends Component
             return;
         }
 
-        if ($this->batch->currentDeliveryOrder) {
-            $orders->syncStatus($this->batch->currentDeliveryOrder, auth()->user());
+        if ($this->package->currentDeliveryOrder) {
+            $orders->syncStatus($this->package->currentDeliveryOrder, auth()->user());
         }
 
-        $this->batch->refresh();
+        $this->package->refresh();
         $this->resetChecklist();
 
         session()->flash('status', "Alat dipindah ke \"{$target->label()}\".");
@@ -226,18 +237,18 @@ class BatchShow extends Component
 
     public function uploadSterilizationPhotos(): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
         $this->validate([
             'sterilizationPhotos.*' => ['image', 'max:5120']
         ]);
 
-        $existing = $this->batch->sterilization_photos ? json_decode($this->batch->sterilization_photos, true) : [];
+        $existing = $this->package->sterilization_photos ? json_decode($this->package->sterilization_photos, true) : [];
         
         foreach ($this->sterilizationPhotos as $photo) {
             $existing[] = $photo->store('sterilization', 'public');
         }
 
-        $this->batch->update([
+        $this->package->update([
             'sterilization_photos' => json_encode($existing)
         ]);
 
@@ -246,9 +257,9 @@ class BatchShow extends Component
     }
 
     /** Koreksi Admin — boleh melompati alur, tapi alasannya wajib dan tercatat. */
-    public function applyOverride(ItemBatchTransitionService $transitions, DeliveryOrderService $orders): void
+    public function applyOverride(PackageTransitionService $transitions, DeliveryOrderService $orders): void
     {
-        $this->authorize('override', ItemBatch::class);
+        $this->authorize('override', Package::class);
 
         $this->validate([
             'overrideStatus' => ['required'],
@@ -258,11 +269,11 @@ class BatchShow extends Component
             'overrideReason' => 'alasan koreksi',
         ]);
 
-        $target = ItemBatchStatus::from($this->overrideStatus);
+        $target = PackageStatus::from($this->overrideStatus);
 
         try {
             $transitions->adminOverride(
-                $this->batch,
+                $this->package,
                 $target,
                 auth()->user(),
                 $this->overrideReason,
@@ -275,44 +286,75 @@ class BatchShow extends Component
 
         // Tanpa ini, status order tetap "Sedang Diproses"/"Selesai" seolah tidak
         // terjadi apa-apa — order harus ikut menandakan ada alat bermasalah.
-        if ($this->batch->currentDeliveryOrder) {
-            $orders->syncStatus($this->batch->currentDeliveryOrder, auth()->user());
+        if ($this->package->currentDeliveryOrder) {
+            $orders->syncStatus($this->package->currentDeliveryOrder, auth()->user());
         }
 
-        if (in_array($target, [ItemBatchStatus::Lost, ItemBatchStatus::Retired], true)) {
+        if (in_array($target, [PackageStatus::Lost, PackageStatus::Retired], true)) {
             $this->notifyOriginUnit(
-                $target === ItemBatchStatus::Lost ? 'Alat dinyatakan hilang' : 'Alat ditandai tidak dipakai lagi',
-                "{$this->batch->displayName()} ({$this->batch->public_code}) ditandai \"{$target->label()}\". Alasan: {$this->overrideReason}",
+                $target === PackageStatus::Lost ? 'Alat dinyatakan hilang' : 'Alat ditandai tidak dipakai lagi',
+                "{$this->package->displayName()} ({$this->package->public_code}) ditandai \"{$target->label()}\". Alasan: {$this->overrideReason}",
             );
         }
 
         $this->showOverride = false;
         $this->reset(['overrideStatus', 'overrideReason']);
-        $this->batch->refresh();
+        $this->package->refresh();
         $this->resetChecklist();
 
         session()->flash('status', 'Koreksi tersimpan dan tercatat pada jejak audit.');
     }
 
+    public function changeMethod(PackageTransitionService $transitions): void
+    {
+        $this->authorize('advanceStage', Package::class);
+        $this->validate(['methodChoice' => ['required', \Illuminate\Validation\Rule::enum(SterilizationMethod::class)]], [], ['methodChoice' => 'metode']);
+
+        try {
+            $transitions->changeSterilizationMethod($this->package, SterilizationMethod::from($this->methodChoice), auth()->user());
+        } catch (InvalidArgumentException $e) {
+            $this->addError('methodChoice', $e->getMessage());
+
+            return;
+        }
+
+        $this->package->refresh();
+        session()->flash('status', "Metode sterilisasi paket diganti ke {$this->package->sterilization_method->label()}.");
+    }
+
     public function render(QrCodeService $qr)
     {
-        $this->batch->load([
+        $this->package->load([
             'instrumentSet', 'item', 'originUnit', 'currentDeliveryOrder',
-            'events.actor', 'supersededBy.newBatch', 'supersedes.oldBatch',
-            'stageChecks.recordedBy',
+            'events.actor', 'supersededBy.newPackage', 'supersedes.oldPackage',
+            'stageChecks.recordedBy', 'sterilizationCycle.sterilizer',
         ]);
+
+        $methodEditable = in_array($this->package->status, [
+            PackageStatus::CleanPendingPack, PackageStatus::Packaging, PackageStatus::AwaitingCycle,
+        ], true);
+
+        if ($this->methodChoice === '') {
+            $this->methodChoice = $this->package->effectiveSterilizationMethod()->value;
+        }
 
         $user = auth()->user();
 
-        return view('livewire.shared.batch-show', [
-            'qrSvg' => $qr->svg($this->batch->public_code, 150),
-            'lineage' => $this->batch->lineage(),
-            'canAdvance' => $user->can('advanceStage', ItemBatch::class),
-            'canOverride' => $user->can('override', ItemBatch::class),
-            'nextOptions' => $this->batch->status->allowedNext(),
-            'overrideOptions' => ItemBatchStatus::cases(),
-            'qcStage' => BatchQcStage::forStatus($this->batch->status),
-            'checkedHistoryGroups' => $this->batch->stageChecks->groupBy('recorded_at'),
+        return view('livewire.shared.package-show', [
+            'qrSvg' => $qr->svg($this->package->public_code, 150),
+            'lineage' => $this->package->lineage(),
+            'canAdvance' => $user->can('advanceStage', Package::class),
+            'canOverride' => $user->can('override', Package::class),
+            'nextOptions' => array_values(array_filter(
+                $this->package->status->allowedNext(),
+                fn (PackageStatus $s) => $s !== PackageStatus::Sterilizing,
+            )),
+            'effectiveMethod' => $this->package->effectiveSterilizationMethod(),
+            'methodEditable' => $methodEditable,
+            'methodOptions' => SterilizationMethod::options(),
+            'overrideOptions' => PackageStatus::cases(),
+            'qcStage' => PackageQcStage::forStatus($this->package->status),
+            'checkedHistoryGroups' => $this->package->stageChecks->groupBy('recorded_at'),
         ]);
     }
 }

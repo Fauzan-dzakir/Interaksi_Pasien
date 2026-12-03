@@ -58,13 +58,13 @@
                             <td>{{ $order->box_count }}</td>
                             <td>
                                 @if ($order->detailVisibleToUnit())
-                                    <span class="text-slate-700">{{ $order->item_batches_count }} label</span>
+                                    <span class="text-slate-700">{{ $order->packages_count }} paket</span>
                                 @else
                                     <span class="text-slate-400">Belum didata</span>
                                 @endif
                             </td>
                             <td>
-                                <x-state-pill :state="$order->status" />
+                                <x-state-pill :state="$order->status" :label="$order->statusLabel()" />
                                 @if ($order->detailVisibleToUnit() && !empty($order->status_summary))
                                     <div class="mt-2 flex flex-col gap-1">
                                         @foreach ($order->status_summary as $label => $count)

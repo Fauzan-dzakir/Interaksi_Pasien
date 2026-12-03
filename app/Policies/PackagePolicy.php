@@ -2,18 +2,18 @@
 
 namespace App\Policies;
 
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Models\User;
 
-class ItemBatchPolicy
+class PackagePolicy
 {
-    public function view(User $user, ItemBatch $batch): bool
+    public function view(User $user, Package $package): bool
     {
         if ($user->isAdmin() || $user->isCssdStaff()) {
             return true;
         }
 
-        return $user->unit_id !== null && $user->unit_id === $batch->origin_unit_id;
+        return $user->unit_id !== null && $user->unit_id === $package->origin_unit_id;
     }
 
     /** Perpindahan tahap di CSSD hanya boleh dieksekusi petugas CSSD/Admin. */

@@ -1,0 +1,6 @@
+# Lingkungan lokal & test — jangan ikut ke server/repo
+/.env.local
+/.env.testing
+/vendor-dev/
+/.phpunit.cache
+/.phpunit.result.cache

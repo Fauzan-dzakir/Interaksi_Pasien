@@ -3,7 +3,7 @@
 namespace App\Livewire\Cssd;
 
 use App\Models\DeliveryOrder;
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Services\QrCodeService;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -22,7 +22,7 @@ class LabelPrint extends Component
 
     public function render(QrCodeService $qr)
     {
-        $batches = ItemBatch::query()
+        $packages = Package::query()
             ->with(['instrumentSet', 'item', 'originUnit', 'currentDeliveryOrder'])
             ->when($this->orderId, fn ($q) => $q->where('current_delivery_order_id', $this->orderId))
             ->when($this->search, fn ($q) => $q->where('public_code', 'like', '%'.strtoupper($this->search).'%'))
@@ -32,12 +32,12 @@ class LabelPrint extends Component
             ->get();
 
         return view('livewire.cssd.label-print', [
-            'batches' => $batches,
+            'packages' => $packages,
             // QR dirender sebagai SVG inline supaya tajam di segala ukuran cetak
             // dan tidak bergantung ekstensi gambar di server.
-            'qrSvgs' => $batches->mapWithKeys(fn (ItemBatch $b) => [$b->id => $qr->svg($b->public_code, 120)]),
+            'qrSvgs' => $packages->mapWithKeys(fn (Package $b) => [$b->id => $qr->svg($b->public_code, 120)]),
             'orderOptions' => DeliveryOrder::query()
-                ->whereHas('itemBatches')
+                ->whereHas('packages')
                 ->with('originUnit')
                 ->latest('sent_at')
                 ->limit(50)

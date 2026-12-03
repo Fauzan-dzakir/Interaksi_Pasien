@@ -42,21 +42,22 @@ class OrderShow extends Component
     {
         $this->order->load(['originUnit', 'submittedBy', 'intakeRecordedBy', 'events.actor']);
 
-        $batches = $this->order->detailVisibleToUnit()
-            ? $this->order->itemBatches()->with(['instrumentSet', 'item'])->orderBy('public_code')->get()
+        $packages = $this->order->detailVisibleToUnit()
+            ? $this->order->packages()->with(['instrumentSet', 'item'])->orderBy('public_code')->get()
             : collect();
 
         return view('livewire.unit.order-show', [
             'lines' => $this->order->detailVisibleToUnit()
                 ? $this->order->lines()->with(['instrumentSet', 'item', 'recordedBy', 'itemChecks.item'])->get()
                 : collect(),
-            'batches' => $batches,
+            'packages' => $packages,
             // Deklarasi unit saat membuat order — rujukan pembanding, bukan pendataan resmi.
-            'declaredBatches' => $this->order->declaredBatches()->with(['instrumentSet', 'item'])->get(),
+            'declaredPackages' => $this->order->declaredPackages()->with(['instrumentSet', 'item'])->get(),
+            'declaredItems' => $this->order->declaredItems()->with(['instrumentSet', 'item'])->get(),
             'zoneSummary' => collect(ZoneBucket::cases())
                 ->map(fn (ZoneBucket $zone) => [
                     'zone' => $zone,
-                    'count' => $batches->filter(fn ($b) => $b->zone() === $zone)->count(),
+                    'count' => $packages->filter(fn ($b) => $b->zone() === $zone)->count(),
                 ])
                 ->filter(fn (array $row) => $row['count'] > 0),
         ]);

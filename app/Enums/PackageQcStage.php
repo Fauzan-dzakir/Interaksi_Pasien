@@ -10,7 +10,7 @@ namespace App\Enums;
  * hanya muncul sebagai opsi di halaman detail alat saat status alat persis berada
  * di salah satu titik cek (atStatus()) di bawah.
  */
-enum BatchQcStage: string
+enum PackageQcStage: string
 {
     case Penerimaan = 'penerimaan';
     case Dekontaminasi = 'dekontaminasi';
@@ -28,43 +28,44 @@ enum BatchQcStage: string
     }
 
     /** Status alat saat ini di mana checklist tahap ini ditawarkan. */
-    public function atStatus(): ItemBatchStatus
+    public function atStatus(): PackageStatus
     {
         return match ($this) {
-            self::Penerimaan => ItemBatchStatus::ReturnedDirty,
-            self::Dekontaminasi => ItemBatchStatus::CleanlinessCheckPending,
-            self::BersihPackaging => ItemBatchStatus::Packaging,
-            self::Steril => ItemBatchStatus::SterileCheckPending,
+            self::Penerimaan => PackageStatus::ReturnedDirty,
+            self::Dekontaminasi => PackageStatus::CleanlinessCheckPending,
+            self::BersihPackaging => PackageStatus::Packaging,
+            self::Steril => PackageStatus::SterileCheckPending,
         };
     }
 
     /** Tujuan bila seluruh item checklist "sesuai". */
-    public function passTarget(): ItemBatchStatus
+    public function passTarget(): PackageStatus
     {
         return match ($this) {
-            self::Penerimaan => ItemBatchStatus::DirtyZoneWashing,
-            self::Dekontaminasi => ItemBatchStatus::CleanPendingPack,
-            self::BersihPackaging => ItemBatchStatus::Sterilizing,
-            self::Steril => ItemBatchStatus::InStorage,
+            self::Penerimaan => PackageStatus::DirtyZoneWashing,
+            self::Dekontaminasi => PackageStatus::CleanPendingPack,
+            // Lolos cek packaging = siap masuk mesin; masuk mesin tetap lewat Stasiun Scan + siklus.
+            self::BersihPackaging => PackageStatus::AwaitingCycle,
+            self::Steril => PackageStatus::InStorage,
         };
     }
 
     /**
      * Pilihan tujuan bila ADA item checklist yang "tidak sesuai" — mengikuti
-     * jalur gagal yang sudah ada di ItemBatchStatus::allowedNext(). Array kosong
+     * jalur gagal yang sudah ada di PackageStatus::allowedNext(). Array kosong
      * berarti tidak ada tahap mundur yang relevan di sistem ini — alat tetap di
      * tahap sekarang, checklist hanya dicatat sebagai catatan untuk ditindaklanjuti
      * manual oleh petugas.
      *
-     * @return array<int, ItemBatchStatus>
+     * @return array<int, PackageStatus>
      */
     public function failTargets(): array
     {
         return match ($this) {
             self::Penerimaan => [],
-            self::Dekontaminasi => [ItemBatchStatus::DirtyZoneWashing],
+            self::Dekontaminasi => [PackageStatus::DirtyZoneWashing],
             self::BersihPackaging => [],
-            self::Steril => [ItemBatchStatus::Packaging, ItemBatchStatus::DirtyZoneWashing],
+            self::Steril => [PackageStatus::Packaging, PackageStatus::DirtyZoneWashing],
         };
     }
 
@@ -102,7 +103,7 @@ enum BatchQcStage: string
     }
 
     /** Checklist yang berlaku untuk status alat saat ini, kalau ada. */
-    public static function forStatus(ItemBatchStatus $status): ?self
+    public static function forStatus(PackageStatus $status): ?self
     {
         foreach (self::cases() as $stage) {
             if ($stage->atStatus() === $status) {

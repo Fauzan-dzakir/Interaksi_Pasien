@@ -34,6 +34,7 @@
                                 @if ($set->description)
                                     <div class="text-xs text-slate-400">{{ $set->description }}</div>
                                 @endif
+                                <div class="text-xs text-slate-500">Steril: {{ ($set->sterilization_method ?? \App\Enums\SterilizationMethod::Autoclave)->label() }}@unless ($set->sterilization_method) (default)@endunless</div>
                             </td>
                             <td>{{ $set->items_count }} jenis</td>
                             <td>{{ $set->totalItemCount() }} pcs</td>
@@ -82,6 +83,18 @@
                 <label class="field-label" for="set-desc">Keterangan</label>
                 <textarea wire:model="description" id="set-desc" rows="2" class="field-input" placeholder="Opsional"></textarea>
                 @error('description') <p class="field-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div>
+                <label class="field-label" for="set-sterilization">Metode Sterilisasi Default</label>
+                <select wire:model="sterilization_method" id="set-sterilization" class="field-input">
+                    <option value="">— Autoclave (bawaan) —</option>
+                    @foreach ($sterilizationOptions as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('sterilization_method') <p class="field-error">{{ $message }}</p> @enderror
+                <p class="mt-1 text-xs text-slate-500">Petugas CSSD tetap bisa mengganti metode per paket (mis. set berisi alat yang tidak tahan panas).</p>
             </div>
 
             <div>

@@ -32,7 +32,7 @@
                     <div class="flex items-start gap-3">
                         <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">!</span>
                         <div>
-                            <h2 class="text-sm font-semibold text-amber-900">{{ $order->status->label() }}</h2>
+                            <h2 class="text-sm font-semibold text-amber-900">{{ $order->statusLabel() }}</h2>
                             <p class="mt-1 text-sm text-amber-800">
                                 @if ($order->status === \App\Enums\DeliveryOrderStatus::Cancelled)
                                     Order ini dibatalkan.
@@ -76,7 +76,7 @@
                                         <td>{{ $line->quantity }}</td>
                                         <td class="text-slate-500">{{ $line->notes ?? '—' }}</td>
                                     </tr>
-                                    @if ($line->line_type === \App\Enums\BatchType::Set && $line->itemChecks->isNotEmpty())
+                                    @if ($line->line_type === \App\Enums\PackageType::Set && $line->itemChecks->isNotEmpty())
                                         <tr wire:key="line-checks-{{ $line->id }}" class="bg-slate-50/60">
                                             <td></td>
                                             <td colspan="3" class="pb-3 pt-0">
@@ -109,20 +109,20 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($batches as $batch)
-                                    <tr wire:key="batch-{{ $batch->id }}">
-                                        <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
-                                        <td class="font-medium text-slate-900">{{ $batch->displayName() }}</td>
-                                        <td>{{ $batch->displayQuantity() }}</td>
-                                        <td><x-state-pill :state="$batch->zone()" /></td>
-                                        <td class="text-slate-600">{{ $batch->status->label() }}</td>
+                                @forelse ($packages as $package)
+                                    <tr wire:key="paket-{{ $package->id }}">
+                                        <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
+                                        <td class="font-medium text-slate-900">{{ $package->displayName() }}</td>
+                                        <td>{{ $package->displayQuantity() }}</td>
+                                        <td><x-state-pill :state="$package->zone()" /></td>
+                                        <td class="text-slate-600">{{ $package->status->label() }}</td>
                                         <td class="text-right">
-                                            <a href="{{ route('batches.show', $batch->id) }}" wire:navigate
+                                            <a href="{{ route('packages.show', $package->id) }}" wire:navigate
                                                class="btn-secondary !px-3 !py-1.5">Riwayat</a>
                                         </td>
                                     </tr>
                                 @empty
-                                    <x-empty-state colspan="6" title="Belum ada label alat dibuat" />
+                                    <x-empty-state colspan="6" title="Belum ada paket dibuat" />
                                 @endforelse
                             </tbody>
                         </table>
@@ -138,8 +138,9 @@
                     @foreach ([
                         'Status' => null,
                         'Unit Pengirim' => $order->originUnit->name,
-                        'Lokasi Ambil' => $order->pickup_location ?? '—',
-                        'Petugas Pengantar' => $order->courier_name,
+                        'Cara Serah' => $order->handover_method?->label() ?? '—',
+                        'Lokasi' => $order->pickup_location ?? '—',
+                        'Petugas Pengantar' => $order->courier_name ?? '—',
                         'Dibuat Oleh' => $order->submittedBy->name,
                         'Jam Kirim' => $order->sent_at->format('d/m/Y H:i'),
                         'Jumlah Box' => $order->box_count . ' box',
@@ -148,7 +149,7 @@
                             <dt class="text-slate-500">{{ $label }}</dt>
                             <dd class="text-right font-medium text-slate-900">
                                 @if ($label === 'Status')
-                                    <x-state-pill :state="$order->status" />
+                                    <x-state-pill :state="$order->status" :label="$order->statusLabel()" />
                                 @else
                                     {{ $value }}
                                 @endif
@@ -175,18 +176,24 @@
                 @endif
             </div>
 
-            @if ($declaredBatches->isNotEmpty())
+            @if ($declaredPackages->isNotEmpty() || $declaredItems->isNotEmpty())
                 <div class="card p-5">
                     <h2 class="text-sm font-semibold text-slate-900">Deklarasi Anda Saat Kirim</h2>
                     <p class="mt-1 text-xs text-slate-500">
-                        Alat yang Anda centang saat membuat order ini — rujukan pembanding,
+                        Alat yang Anda deklarasikan saat membuat order ini — rujukan pembanding,
                         bukan pendataan resmi (itu tetap tugas CSSD).
                     </p>
                     <ul class="mt-3 space-y-1.5 text-sm">
-                        @foreach ($declaredBatches as $batch)
+                        @foreach ($declaredPackages as $package)
                             <li class="flex items-center justify-between gap-2">
-                                <span class="text-slate-700">{{ $batch->displayName() }}</span>
-                                <span class="font-mono text-xs text-slate-400">{{ $batch->public_code }}</span>
+                                <span class="text-slate-700">{{ $package->displayName() }}</span>
+                                <span class="font-mono text-xs text-slate-400">{{ $package->public_code }}</span>
+                            </li>
+                        @endforeach
+                        @foreach ($declaredItems as $declared)
+                            <li class="flex items-center justify-between gap-2">
+                                <span class="text-slate-700">{{ $declared->displayName() }} &times;{{ $declared->quantity }}</span>
+                                <span class="text-xs text-slate-400">katalog</span>
                             </li>
                         @endforeach
                     </ul>

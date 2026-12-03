@@ -16,7 +16,7 @@ class ItemsReadyForPickup extends Notification
 
     public function __construct(
         public readonly Pickup $pickup,
-        public readonly int $batchCount,
+        public readonly int $packageCount,
     ) {}
 
     /** @return array<int, string> */
@@ -34,8 +34,8 @@ class ItemsReadyForPickup extends Notification
             'type' => 'items_ready',
             'title' => $isDirect ? 'Alat steril dikirim ke unit' : 'Alat steril siap diambil',
             'message' => sprintf(
-                '%d alat/set (nomor serah terima %s) %s. Mohon konfirmasi penerimaan di menu Penerimaan.',
-                $this->batchCount,
+                '%d alat/set (nomor serah terima %s) %s. Saat tiba, scan label tiap paket di menu Penerimaan.',
+                $this->packageCount,
                 $this->pickup->pickup_number,
                 $isDirect ? 'sedang diantar CSSD' : 'sudah siap diambil di CSSD',
             ),

@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
-use App\Enums\BatchType;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageType;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
-use App\Models\ItemBatch;
-use App\Models\ItemBatchEvent;
-use App\Models\ItemBatchSupersession;
+use App\Models\Package;
+use App\Models\PackageEvent;
+use App\Models\PackageSupersession;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -28,37 +28,37 @@ class BarcodeReplacementService
     ) {}
 
     /**
-     * @param  array<int, int>  $oldBatchIds
+     * @param  array<int, int>  $oldPackageIds
      */
     public function replace(
-        array $oldBatchIds,
+        array $oldPackageIds,
         User $staff,
-        BatchType $newType,
+        PackageType $newType,
         ?int $instrumentSetId,
         ?int $itemId,
         int $quantity,
         ?string $reason = null,
         ?string $photoPath = null,
-    ): ItemBatch {
-        if ($oldBatchIds === []) {
+    ): Package {
+        if ($oldPackageIds === []) {
             throw new InvalidArgumentException('Pilih minimal satu barcode lama untuk diganti.');
         }
 
-        return DB::transaction(function () use ($oldBatchIds, $staff, $newType, $instrumentSetId, $itemId, $quantity, $reason, $photoPath) {
-            $oldBatches = ItemBatch::whereIn('id', $oldBatchIds)->lockForUpdate()->get();
+        return DB::transaction(function () use ($oldPackageIds, $staff, $newType, $instrumentSetId, $itemId, $quantity, $reason, $photoPath) {
+            $oldPackages = Package::whereIn('id', $oldPackageIds)->lockForUpdate()->get();
 
-            if ($oldBatches->count() !== count($oldBatchIds)) {
+            if ($oldPackages->count() !== count($oldPackageIds)) {
                 throw new InvalidArgumentException('Sebagian barcode lama tidak ditemukan.');
             }
 
             // Semua barcode lama harus milik unit yang sama, supaya kepemilikan
             // alat tidak tertukar antar unit saat perakitan ulang.
-            $unitIds = $oldBatches->pluck('origin_unit_id')->unique();
+            $unitIds = $oldPackages->pluck('origin_unit_id')->unique();
             if ($unitIds->count() > 1) {
                 throw new InvalidArgumentException('Barcode lama berasal dari unit berbeda dan tidak bisa digabung.');
             }
 
-            foreach ($oldBatches as $old) {
+            foreach ($oldPackages as $old) {
                 if (! $old->status->isActive()) {
                     throw new InvalidArgumentException("Barcode {$old->public_code} sudah tidak aktif dan tidak bisa diganti.");
                 }
@@ -68,16 +68,16 @@ class BarcodeReplacementService
                 }
             }
 
-            $reference = $oldBatches->first();
+            $reference = $oldPackages->first();
             $now = now();
 
-            $new = ItemBatch::create([
+            $new = Package::create([
                 'public_code' => $this->codes->generate(),
-                'batch_type' => $newType,
-                'instrument_set_id' => $newType === BatchType::Set ? $instrumentSetId : null,
-                'item_id' => $newType === BatchType::Individual ? $itemId : null,
-                'quantity' => $newType === BatchType::Set ? 1 : $quantity,
-                'status' => ItemBatchStatus::CleanPendingPack,
+                'package_type' => $newType,
+                'instrument_set_id' => $newType === PackageType::Set ? $instrumentSetId : null,
+                'item_id' => $newType === PackageType::Individual ? $itemId : null,
+                'quantity' => $newType === PackageType::Set ? 1 : $quantity,
+                'status' => PackageStatus::CleanPendingPack,
                 'status_changed_at' => $now,
                 'origin_unit_id' => $reference->origin_unit_id,
                 'current_delivery_order_id' => $reference->current_delivery_order_id,
@@ -85,31 +85,31 @@ class BarcodeReplacementService
                 'assembled_photo_path' => $photoPath,
             ]);
 
-            ItemBatchEvent::create([
-                'item_batch_id' => $new->id,
+            PackageEvent::create([
+                'package_id' => $new->id,
                 'delivery_order_id' => $new->current_delivery_order_id,
                 'from_status' => null,
-                'to_status' => ItemBatchStatus::CleanPendingPack,
+                'to_status' => PackageStatus::CleanPendingPack,
                 'actor_user_id' => $staff->id,
                 'input_method' => ScanInputMethod::Manual,
                 'station_context' => 'Penggantian Barcode',
-                'note' => 'Barcode baru menggantikan: '.$oldBatches->pluck('public_code')->join(', '),
+                'note' => 'Barcode baru menggantikan: '.$oldPackages->pluck('public_code')->join(', '),
                 'occurred_at' => $now,
             ]);
 
-            foreach ($oldBatches as $old) {
+            foreach ($oldPackages as $old) {
                 $from = $old->status;
 
                 $old->forceFill([
-                    'status' => ItemBatchStatus::Superseded,
+                    'status' => PackageStatus::Superseded,
                     'status_changed_at' => $now,
                 ])->save();
 
-                ItemBatchEvent::create([
-                    'item_batch_id' => $old->id,
+                PackageEvent::create([
+                    'package_id' => $old->id,
                     'delivery_order_id' => $old->current_delivery_order_id,
                     'from_status' => $from,
-                    'to_status' => ItemBatchStatus::Superseded,
+                    'to_status' => PackageStatus::Superseded,
                     'actor_user_id' => $staff->id,
                     'input_method' => ScanInputMethod::Manual,
                     'station_context' => 'Penggantian Barcode',
@@ -117,9 +117,9 @@ class BarcodeReplacementService
                     'occurred_at' => $now,
                 ]);
 
-                ItemBatchSupersession::create([
-                    'old_item_batch_id' => $old->id,
-                    'new_item_batch_id' => $new->id,
+                PackageSupersession::create([
+                    'old_package_id' => $old->id,
+                    'new_package_id' => $new->id,
                     'created_by_user_id' => $staff->id,
                     'reason' => $reason,
                 ]);

@@ -2,31 +2,34 @@
 
 namespace App\Models;
 
-use App\Enums\BatchType;
-use App\Enums\ItemBatchStatus;
+use App\Enums\DeliveryOrderStatus;
+use App\Enums\PackageType;
+use App\Enums\PackageStatus;
 use App\Enums\SterilizationMethod;
 use App\Enums\ZoneBucket;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
-    'public_code', 'batch_type', 'instrument_set_id', 'item_id', 'quantity',
-    'status', 'status_changed_at', 'sterilization_method', 'sterilization_expired_at', 'assembled_photo_path',
+    'public_code', 'package_type', 'instrument_set_id', 'item_id', 'quantity',
+    'status', 'status_changed_at', 'sterilization_method', 'sterilization_cycle_id', 'sterilized_at', 'sterilization_expired_at', 'assembled_photo_path',
     'origin_unit_id', 'current_delivery_order_id', 'delivery_order_line_id',
 ])]
-class ItemBatch extends Model
+class Package extends Model
 {
     protected function casts(): array
     {
         return [
-            'batch_type' => BatchType::class,
-            'status' => ItemBatchStatus::class,
+            'package_type' => PackageType::class,
+            'status' => PackageStatus::class,
             'sterilization_method' => SterilizationMethod::class,
             'sterilization_expired_at' => 'datetime',
+            'sterilized_at' => 'datetime',
             'status_changed_at' => 'datetime',
         ];
     }
@@ -58,19 +61,19 @@ class ItemBatch extends Model
 
     public function events(): HasMany
     {
-        return $this->hasMany(ItemBatchEvent::class)->orderBy('occurred_at')->orderBy('id');
+        return $this->hasMany(PackageEvent::class)->orderBy('occurred_at')->orderBy('id');
     }
 
-    /** Riwayat checklist QC per tahap — dokumentasi tambahan, lihat BatchQcStage. */
+    /** Riwayat checklist QC per tahap — dokumentasi tambahan, lihat PackageQcStage. */
     public function stageChecks(): HasMany
     {
-        return $this->hasMany(ItemBatchStageCheck::class)->orderBy('recorded_at')->orderBy('id');
+        return $this->hasMany(PackageStageCheck::class)->orderBy('recorded_at')->orderBy('id');
     }
 
     /** Tanda dipakai/belum per alat anggota set — dipakai unit di halaman Buat Order. */
     public function usageMarks(): HasMany
     {
-        return $this->hasMany(ItemBatchUsageMark::class);
+        return $this->hasMany(PackageUsageMark::class);
     }
 
     public function pickups()
@@ -78,16 +81,49 @@ class ItemBatch extends Model
         return $this->belongsToMany(Pickup::class, 'pickup_items')->withTimestamps();
     }
 
-    /** Tautan ke barcode penerus (jika batch ini sudah diganti). */
-    public function supersededBy(): HasOne
+    public function sterilizationCycle(): BelongsTo
     {
-        return $this->hasOne(ItemBatchSupersession::class, 'old_item_batch_id');
+        return $this->belongsTo(SterilizationCycle::class);
     }
 
-    /** Barcode-barcode lama yang digantikan oleh batch ini. */
+    /**
+     * Metode sterilisasi yang berlaku: pilihan petugas untuk paket ini kalau
+     * sudah ditetapkan, kalau belum default dari master alat/set, terakhir
+     * Autoclave (metode paling umum di CSSD).
+     */
+    public function effectiveSterilizationMethod(): SterilizationMethod
+    {
+        return $this->sterilization_method
+            ?? $this->item?->sterilization_method
+            ?? $this->instrumentSet?->sterilization_method
+            ?? SterilizationMethod::Autoclave;
+    }
+
+    /** Order-order yang mendeklarasikan paket ini sebagai isi kiriman balik ke CSSD. */
+    public function declaredInOrders(): BelongsToMany
+    {
+        return $this->belongsToMany(DeliveryOrder::class, 'delivery_order_declared_packages');
+    }
+
+    /**
+     * Paket yang belum dideklarasikan di order lain yang masih menunggu
+     * pendataan — supaya satu paket tidak bisa ikut dua order sekaligus.
+     */
+    public function scopeNotDeclaredInPendingOrder(Builder $query): void
+    {
+        $query->whereDoesntHave('declaredInOrders', fn (Builder $q) => $q->where('status', DeliveryOrderStatus::PendingCssdIntake));
+    }
+
+    /** Tautan ke barcode penerus (jika paket ini sudah diganti). */
+    public function supersededBy(): HasOne
+    {
+        return $this->hasOne(PackageSupersession::class, 'old_package_id');
+    }
+
+    /** Barcode-barcode lama yang digantikan oleh paket ini. */
     public function supersedes(): HasMany
     {
-        return $this->hasMany(ItemBatchSupersession::class, 'new_item_batch_id');
+        return $this->hasMany(PackageSupersession::class, 'new_package_id');
     }
 
     public function zone(): ZoneBucket
@@ -97,14 +133,14 @@ class ItemBatch extends Model
 
     public function displayName(): string
     {
-        return $this->batch_type === BatchType::Set
+        return $this->package_type === PackageType::Set
             ? ($this->instrumentSet?->name ?? '(set terhapus)')
             : ($this->item?->name ?? '(alat terhapus)');
     }
 
     public function displayQuantity(): string
     {
-        return $this->batch_type === BatchType::Set
+        return $this->package_type === PackageType::Set
             ? '1 set'
             : $this->quantity.' pcs';
     }
@@ -122,7 +158,7 @@ class ItemBatch extends Model
 
         // Batas 50 untuk berjaga-jaga dari data melingkar akibat koreksi manual.
         for ($i = 0; $i < 50; $i++) {
-            $previous = self::whereHas('supersededBy', fn ($q) => $q->where('new_item_batch_id', $current->id))->first();
+            $previous = self::whereHas('supersededBy', fn ($q) => $q->where('new_package_id', $current->id))->first();
 
             if (! $previous) {
                 break;
@@ -137,16 +173,16 @@ class ItemBatch extends Model
 
     public function scopeActive(Builder $query): void
     {
-        $query->whereIn('status', collect(ItemBatchStatus::cases())
-            ->filter(fn (ItemBatchStatus $s) => $s->isActive())
-            ->map(fn (ItemBatchStatus $s) => $s->value)
+        $query->whereIn('status', collect(PackageStatus::cases())
+            ->filter(fn (PackageStatus $s) => $s->isActive())
+            ->map(fn (PackageStatus $s) => $s->value)
             ->all());
     }
 
     public function scopeInZone(Builder $query, ZoneBucket $zone): void
     {
         $query->whereIn('status', collect($zone->statuses())
-            ->map(fn (ItemBatchStatus $s) => $s->value)
+            ->map(fn (PackageStatus $s) => $s->value)
             ->all());
     }
 

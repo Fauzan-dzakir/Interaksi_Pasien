@@ -39,9 +39,9 @@ class Pickup extends Model
         return $this->belongsTo(User::class, 'confirmed_by_user_id');
     }
 
-    public function itemBatches(): BelongsToMany
+    public function packages(): BelongsToMany
     {
-        return $this->belongsToMany(ItemBatch::class, 'pickup_items')->withTimestamps();
+        return $this->belongsToMany(Package::class, 'pickup_items')->withTimestamps();
     }
 
     public function isConfirmed(): bool

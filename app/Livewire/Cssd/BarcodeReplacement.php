@@ -2,11 +2,11 @@
 
 namespace App\Livewire\Cssd;
 
-use App\Enums\BatchType;
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageType;
+use App\Enums\PackageStatus;
 use App\Models\InstrumentSet;
 use App\Models\Item;
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Services\BarcodeReplacementService;
 use App\Services\PublicCodeGenerator;
 use Illuminate\Support\Facades\Storage;
@@ -56,28 +56,28 @@ class BarcodeReplacement extends Component
             return;
         }
 
-        $batch = ItemBatch::where('public_code', $code)->first();
+        $package = Package::where('public_code', $code)->first();
 
-        if (! $batch) {
+        if (! $package) {
             $this->flash('error', "Kode {$code} tidak dikenal.");
 
             return;
         }
 
-        if (in_array($batch->id, $this->selectedIds, true)) {
+        if (in_array($package->id, $this->selectedIds, true)) {
             $this->flash('info', "Kode {$code} sudah ada di daftar.");
 
             return;
         }
 
         // Penggantian barcode hanya masuk akal setelah alat dinyatakan bersih.
-        if ($batch->status !== ItemBatchStatus::CleanlinessCheckPending && $batch->status !== ItemBatchStatus::CleanPendingPack) {
-            $this->flash('error', "{$code} berstatus \"{$batch->status->label()}\" — barcode hanya bisa diganti setelah alat lolos cek kebersihan.");
+        if ($package->status !== PackageStatus::CleanlinessCheckPending && $package->status !== PackageStatus::CleanPendingPack) {
+            $this->flash('error', "{$code} berstatus \"{$package->status->label()}\" — barcode hanya bisa diganti setelah alat lolos cek kebersihan.");
 
             return;
         }
 
-        $this->selectedIds[] = $batch->id;
+        $this->selectedIds[] = $package->id;
         $this->flash('success', "{$code} ditambahkan.");
     }
 
@@ -88,7 +88,7 @@ class BarcodeReplacement extends Component
 
     public function save(BarcodeReplacementService $service): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
         $rules = [
             'selectedIds' => ['required', 'array', 'min:1'],
@@ -97,7 +97,7 @@ class BarcodeReplacement extends Component
             'photo' => ['nullable', 'image', 'max:4096'],
         ];
 
-        if ($this->newType === BatchType::Set->value) {
+        if ($this->newType === PackageType::Set->value) {
             $rules['instrument_set_id'] = ['required', 'exists:instrument_sets,id'];
         } else {
             $rules['item_id'] = ['required', 'exists:items,id'];
@@ -117,9 +117,9 @@ class BarcodeReplacement extends Component
 
         try {
             $new = $service->replace(
-                oldBatchIds: $this->selectedIds,
+                oldPackageIds: $this->selectedIds,
                 staff: auth()->user(),
-                newType: BatchType::from($this->newType),
+                newType: PackageType::from($this->newType),
                 instrumentSetId: $this->instrument_set_id ? (int) $this->instrument_set_id : null,
                 itemId: $this->item_id ? (int) $this->item_id : null,
                 quantity: $this->quantity,
@@ -154,7 +154,7 @@ class BarcodeReplacement extends Component
     public function render()
     {
         return view('livewire.cssd.barcode-replacement', [
-            'selected' => ItemBatch::whereIn('id', $this->selectedIds)
+            'selected' => Package::whereIn('id', $this->selectedIds)
                 ->with(['instrumentSet', 'item', 'originUnit'])
                 ->get(),
             'setOptions' => InstrumentSet::active()->orderBy('name')->get(['id', 'code', 'name']),

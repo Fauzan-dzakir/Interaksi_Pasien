@@ -3,11 +3,11 @@
 namespace App\Livewire\Cssd;
 
 use App\Enums\DeliveryMethod;
-use App\Enums\ItemBatchStatus;
-use App\Models\ItemBatch;
+use App\Enums\PackageStatus;
+use App\Models\Package;
 use App\Models\Pickup;
 use App\Models\Unit;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PickupService;
 use InvalidArgumentException;
 use Livewire\Attributes\Url;
@@ -28,7 +28,7 @@ class Distribution extends Component
     /** @var array<int, int> */
     public array $selected = [];
 
-    public string $method = 'unit_pickup';
+    public string $method = 'direct_delivery';
 
     public string $receiverName = '';
 
@@ -50,19 +50,19 @@ class Distribution extends Component
 
     public function toggleAll(): void
     {
-        $available = $this->availableBatches()->pluck('id')->all();
+        $available = $this->availablePackages()->pluck('id')->all();
 
         $this->selected = count($this->selected) === count($available) ? [] : $available;
     }
 
     public function dispatchItems(PickupService $service): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
         $this->validate([
             'unitId' => ['required', 'exists:units,id'],
             'selected' => ['required', 'array', 'min:1'],
-            'method' => ['required', 'in:unit_pickup,direct_delivery'],
+            'method' => ['required', 'in:'.implode(',', array_keys(DeliveryMethod::selectableOptions()))],
             'receiverName' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
@@ -74,7 +74,7 @@ class Distribution extends Component
             $pickup = $service->dispatch(
                 staff: auth()->user(),
                 unitId: (int) $this->unitId,
-                batchIds: array_map('intval', $this->selected),
+                packageIds: array_map('intval', $this->selected),
                 method: DeliveryMethod::from($this->method),
                 receiverName: $this->receiverName ?: null,
                 notes: $this->notes ?: null,
@@ -94,34 +94,34 @@ class Distribution extends Component
      * Menandai alat yang masa sterilnya sudah lewat agar dikemas & disterilkan
      * ulang — mencegah alat kedaluwarsa terlanjur diserahkan ke unit.
      */
-    public function reSterilize(int $batchId, ItemBatchTransitionService $transitions): void
+    public function reSterilize(int $packageId, PackageTransitionService $transitions): void
     {
-        $this->authorize('advanceStage', ItemBatch::class);
+        $this->authorize('advanceStage', Package::class);
 
-        $batch = ItemBatch::findOrFail($batchId);
+        $package = Package::findOrFail($packageId);
 
         try {
-            $transitions->flagExpiredForResterilization($batch, auth()->user());
+            $transitions->flagExpiredForResterilization($package, auth()->user());
         } catch (InvalidArgumentException $e) {
             $this->addError('resterilize', $e->getMessage());
 
             return;
         }
 
-        session()->flash('status', "{$batch->public_code} dikirim balik untuk sterilisasi ulang.");
+        session()->flash('status', "{$package->public_code} dikirim balik untuk sterilisasi ulang.");
     }
 
     /** Alat yang sudah steril, tersimpan di gudang, dan MASIH berlaku sterilisasinya — siap diserahkan. */
-    private function availableBatches()
+    private function availablePackages()
     {
         if (! $this->unitId) {
             return collect();
         }
 
-        return ItemBatch::query()
+        return Package::query()
             ->with(['instrumentSet', 'item', 'currentDeliveryOrder'])
             ->where('origin_unit_id', $this->unitId)
-            ->where('status', ItemBatchStatus::InStorage)
+            ->where('status', PackageStatus::InStorage)
             ->where(function ($q) {
                 $q->whereNull('sterilization_expired_at')
                     ->orWhere('sterilization_expired_at', '>=', now());
@@ -131,16 +131,16 @@ class Distribution extends Component
     }
 
     /** Alat di gudang yang masa sterilnya sudah lewat — tidak boleh diserahkan sampai disterilkan ulang. */
-    private function expiredBatches()
+    private function expiredPackages()
     {
         if (! $this->unitId) {
             return collect();
         }
 
-        return ItemBatch::query()
+        return Package::query()
             ->with(['instrumentSet', 'item', 'currentDeliveryOrder'])
             ->where('origin_unit_id', $this->unitId)
-            ->where('status', ItemBatchStatus::InStorage)
+            ->where('status', PackageStatus::InStorage)
             ->whereNotNull('sterilization_expired_at')
             ->where('sterilization_expired_at', '<', now())
             ->orderBy('sterilization_expired_at')
@@ -150,14 +150,14 @@ class Distribution extends Component
     public function render()
     {
         return view('livewire.cssd.distribution', [
-            'available' => $this->availableBatches(),
-            'expired' => $this->expiredBatches(),
+            'available' => $this->availablePackages(),
+            'expired' => $this->expiredPackages(),
             'unitOptions' => Unit::active()->orderBy('name')->get(['id', 'code', 'name']),
-            'methodOptions' => DeliveryMethod::options(),
+            'methodOptions' => DeliveryMethod::selectableOptions(),
             'pendingPickups' => Pickup::query()
                 ->pending()
                 ->with(['originUnit', 'dispatchedBy'])
-                ->withCount('itemBatches')
+                ->withCount('packages')
                 ->latest('dispatched_at')
                 ->limit(15)
                 ->get(),
@@ -166,13 +166,13 @@ class Distribution extends Component
             // tampil lagi di daftar "Menunggu Konfirmasi" karena sudah dikonfirmasi unit.
             'history' => Pickup::query()
                 ->with(['originUnit', 'dispatchedBy', 'confirmedBy'])
-                ->withCount('itemBatches')
+                ->withCount('packages')
                 ->when($this->historySearch, fn ($q) => $q->where('pickup_number', 'like', '%'.$this->historySearch.'%'))
                 ->latest('dispatched_at')
                 ->paginate(10, pageName: 'history-page'),
             // Ringkasan alat siap serah per unit (yang masih berlaku sterilisasinya), supaya petugas tahu unit mana yang perlu dilayani.
-            'readyPerUnit' => ItemBatch::query()
-                ->where('status', ItemBatchStatus::InStorage)
+            'readyPerUnit' => Package::query()
+                ->where('status', PackageStatus::InStorage)
                 ->where(function ($q) {
                     $q->whereNull('sterilization_expired_at')
                         ->orWhere('sterilization_expired_at', '>=', now());

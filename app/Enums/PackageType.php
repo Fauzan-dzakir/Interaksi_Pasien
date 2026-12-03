@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum BatchType: string
+enum PackageType: string
 {
     /** Satu set alat yang dirakit jadi satu — satu QR mewakili seluruh set. */
     case Set = 'set';

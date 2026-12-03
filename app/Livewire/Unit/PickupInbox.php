@@ -2,12 +2,12 @@
 
 namespace App\Livewire\Unit;
 
-use App\Enums\ItemBatchStatus;
+use App\Enums\PackageStatus;
 use App\Enums\ScanInputMethod;
 use App\Exceptions\InvalidTransitionException;
-use App\Models\ItemBatch;
+use App\Models\Package;
 use App\Models\Pickup;
-use App\Services\ItemBatchTransitionService;
+use App\Services\PackageTransitionService;
 use App\Services\PickupService;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -30,7 +30,7 @@ class PickupInbox extends Component
 
     public function confirm(int $pickupId, PickupService $service): void
     {
-        $pickup = Pickup::with('itemBatches')->findOrFail($pickupId);
+        $pickup = Pickup::with('packages')->findOrFail($pickupId);
 
         $this->authorize('confirmReceipt', $pickup);
 
@@ -43,7 +43,7 @@ class PickupInbox extends Component
      * Menandai alat mulai dipakai. Alat yang tidak jadi dipakai cukup dibiarkan —
      * sistem tetap mengenalinya saat dikembalikan ke CSSD.
      */
-    public function markInUse(ItemBatchTransitionService $transitions): void
+    public function markInUse(PackageTransitionService $transitions): void
     {
         $code = \App\Services\PublicCodeGenerator::normalize($this->code);
         $this->code = '';
@@ -52,11 +52,11 @@ class PickupInbox extends Component
             return;
         }
 
-        $batch = ItemBatch::where('public_code', $code)
+        $package = Package::where('public_code', $code)
             ->where('origin_unit_id', auth()->user()->unit_id)
             ->first();
 
-        if (! $batch) {
+        if (! $package) {
             $this->flash('error', "Kode {$code} tidak ditemukan pada alat milik unit Anda.");
 
             return;
@@ -64,8 +64,8 @@ class PickupInbox extends Component
 
         try {
             $changed = $transitions->transition(
-                $batch,
-                ItemBatchStatus::InUse,
+                $package,
+                PackageStatus::InUse,
                 auth()->user(),
                 ScanInputMethod::HidScanner,
                 'Penandaan Pemakaian Unit',
@@ -79,7 +79,7 @@ class PickupInbox extends Component
         $this->flash(
             $changed ? 'success' : 'info',
             $changed
-                ? "{$batch->displayName()} ditandai sedang dipakai."
+                ? "{$package->displayName()} ditandai sedang dipakai."
                 : "{$code} memang sudah bertanda dipakai."
         );
     }
@@ -99,18 +99,18 @@ class PickupInbox extends Component
             'pending' => Pickup::query()
                 ->forUnit($unitId)
                 ->pending()
-                ->with(['dispatchedBy', 'itemBatches.instrumentSet', 'itemBatches.item'])
+                ->with(['dispatchedBy', 'packages.instrumentSet', 'packages.item'])
                 ->latest('dispatched_at')
                 ->get(),
             'history' => Pickup::query()
                 ->forUnit($unitId)
                 ->whereNotNull('confirmed_at')
                 ->with(['confirmedBy'])
-                ->withCount('itemBatches')
+                ->withCount('packages')
                 ->latest('confirmed_at')
                 ->paginate(10),
-            'atUnitCount' => ItemBatch::forUnit($unitId)
-                ->whereIn('status', [ItemBatchStatus::PickedUp, ItemBatchStatus::InUse])
+            'atUnitCount' => Package::forUnit($unitId)
+                ->whereIn('status', [PackageStatus::PickedUp, PackageStatus::InUse])
                 ->count(),
         ]);
     }

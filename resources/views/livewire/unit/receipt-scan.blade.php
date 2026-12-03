@@ -26,7 +26,7 @@
         @endif
         
         <div class="mt-8 text-xs text-slate-400">
-            <p>Alat yang dikonfirmasi akan beralih status menjadi <strong>Sudah Diambil Unit</strong>.</p>
+            <p>Alat yang dikonfirmasi akan beralih status menjadi <strong>Diterima Unit</strong>.</p>
         </div>
     </div>
 </div>

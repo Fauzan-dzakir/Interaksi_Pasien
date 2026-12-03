@@ -3,7 +3,7 @@
                    :subtitle="$order->originUnit->name . ' · ' . $order->box_count . ' box · dikirim ' . $order->sent_at->format('d/m/Y H:i')">
         <x-slot:actions>
             <a href="{{ route('cssd.orders') }}" wire:navigate class="btn-secondary">Kembali</a>
-            @if ($batches->isNotEmpty())
+            @if ($packages->isNotEmpty())
                 <a href="{{ route('cssd.labels', ['order' => $order->id]) }}" wire:navigate class="btn-primary">Cetak Label</a>
             @endif
         </x-slot:actions>
@@ -24,18 +24,40 @@
         </div>
     @endif
 
-    @if ($declaredBatches->isNotEmpty())
+    @if ($order->isPickedUpByCssd() && $order->status === \App\Enums\DeliveryOrderStatus::PendingCssdIntake)
+        <div class="mb-5 card border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-900">
+            <strong>Dijemput CSSD</strong> — datang ke <strong>{{ $order->pickup_location ?: 'lokasi belum diisi' }}</strong>,
+            lalu data dan cocokkan isi kiriman dengan deklarasi &amp; foto unit di lokasi.
+        </div>
+    @endif
+
+    @if ($declaredPackages->isNotEmpty() || $declaredItems->isNotEmpty())
         <div class="mb-5 card border-sky-200 bg-sky-50/60 p-5">
-            <h2 class="text-sm font-semibold text-sky-900">Deklarasi Unit Saat Kirim</h2>
-            <p class="mt-1 text-xs text-sky-800">
-                Alat yang dicentang unit saat membuat order ini — rujukan pembanding saja,
-                <strong>tetap hitung fisik sendiri</strong> di bawah, jangan disalin mentah-mentah.
-            </p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-semibold text-sky-900">Deklarasi Unit Saat Kirim</h2>
+                    <p class="mt-1 text-xs text-sky-800">
+                        Rujukan pembanding saja — <strong>tetap hitung fisik sendiri</strong> dan koreksi jumlahnya di bawah.
+                    </p>
+                </div>
+                @if ($canRecord)
+                    <button type="button" wire:click="prefillFromDeclaration" class="btn-secondary !px-3 !py-1.5 text-sm">
+                        Isi dari deklarasi unit
+                    </button>
+                @endif
+            </div>
             <div class="mt-3 flex flex-wrap gap-2">
-                @foreach ($declaredBatches as $batch)
+                @foreach ($declaredPackages as $package)
                     <span class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-sky-200">
-                        <span class="font-medium text-slate-800">{{ $batch->displayName() }}</span>
-                        <span class="ml-1 font-mono text-slate-400">{{ $batch->public_code }}</span>
+                        <span class="font-medium text-slate-800">{{ $package->displayName() }}</span>
+                        <span class="ml-1 font-mono text-slate-400">{{ $package->public_code }}</span>
+                    </span>
+                @endforeach
+                @foreach ($declaredItems as $declared)
+                    <span class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-sky-200">
+                        <span class="font-medium text-slate-800">{{ $declared->displayName() }}</span>
+                        <span class="ml-1 text-slate-500">&times;{{ $declared->quantity }}</span>
+                        <span class="ml-1 text-slate-400">(katalog)</span>
                     </span>
                 @endforeach
             </div>
@@ -144,9 +166,9 @@
 
                                     <p class="mt-1.5 text-xs text-slate-400">
                                         @if ($row['line_type'] === 'set')
-                                            Akan dibuat <strong>{{ max(1, (int) $row['quantity']) }} label QR</strong> — tiap set dapat labelnya sendiri.
+                                            Akan dibuat <strong>{{ max(1, (int) $row['quantity']) }} paket</strong> — tiap set jadi 1 paket dengan label QR sendiri.
                                         @else
-                                            Akan dibuat <strong>1 label QR</strong> berisi {{ max(1, (int) $row['quantity']) }} pcs dalam satu kemasan.
+                                            Akan dibuat <strong>{{ max(1, (int) $row['quantity']) }} paket</strong> — tiap alat jadi 1 paket dengan label QR sendiri.
                                         @endif
                                     </p>
                                 </div>
@@ -182,9 +204,9 @@
                         @foreach ($dirtyZoneGroups as $group)
                             @php
                                 [$buttonLabel, $confirmText] = match ($group['status']) {
-                                    \App\Enums\ItemBatchStatus::ReturnedDirty => ['Mulai Cuci', 'Mulai cuci '.$group['count'].' alat?'],
-                                    \App\Enums\ItemBatchStatus::DirtyZoneWashing => ['Cuci Selesai → Mulai Pengeringan', 'Tandai '.$group['count'].' alat selesai dicuci dan mulai dikeringkan?'],
-                                    \App\Enums\ItemBatchStatus::DirtyZoneDrying => ['Pengeringan Selesai', 'Tandai '.$group['count'].' alat selesai dikeringkan? Alat akan masuk antrian cek kebersihan.'],
+                                    \App\Enums\PackageStatus::ReturnedDirty => ['Mulai Cuci', 'Mulai cuci '.$group['count'].' alat?'],
+                                    \App\Enums\PackageStatus::DirtyZoneWashing => ['Cuci Selesai → Mulai Pengeringan', 'Tandai '.$group['count'].' alat selesai dicuci dan mulai dikeringkan?'],
+                                    \App\Enums\PackageStatus::DirtyZoneDrying => ['Pengeringan Selesai', 'Tandai '.$group['count'].' alat selesai dikeringkan? Alat akan masuk antrian cek kebersihan.'],
                                     default => ['Lanjutkan', 'Lanjutkan?'],
                                 };
                             @endphp
@@ -231,7 +253,7 @@
                                         <td>{{ $line->quantity }}</td>
                                         <td class="text-slate-500">{{ $line->notes ?? '—' }}</td>
                                     </tr>
-                                    @if ($line->line_type === \App\Enums\BatchType::Set && $line->itemChecks->isNotEmpty())
+                                    @if ($line->line_type === \App\Enums\PackageType::Set && $line->itemChecks->isNotEmpty())
                                         <tr wire:key="rec-checks-{{ $line->id }}" class="bg-slate-50/60">
                                             <td></td>
                                             <td colspan="3" class="pb-3 pt-0">
@@ -247,7 +269,7 @@
 
                 <div class="card">
                     <div class="border-b border-slate-200 px-5 py-4">
-                        <h2 class="text-sm font-semibold text-slate-900">Label yang Dibuat ({{ $batches->count() }})</h2>
+                        <h2 class="text-sm font-semibold text-slate-900">Label yang Dibuat ({{ $packages->count() }})</h2>
                     </div>
 
                     <div class="overflow-x-auto">
@@ -256,14 +278,14 @@
                                 <tr><th>Kode Label</th><th>Alat / Set</th><th>Jumlah</th><th>Status</th><th class="text-right">Aksi</th></tr>
                             </thead>
                             <tbody>
-                                @foreach ($batches as $batch)
-                                    @php $qcStage = \App\Enums\BatchQcStage::forStatus($batch->status); @endphp
-                                    <tr wire:key="b-{{ $batch->id }}" @class(['bg-amber-50/40' => $qcStage])>
-                                        <td class="font-mono text-xs font-medium text-slate-700">{{ $batch->public_code }}</td>
-                                        <td>{{ $batch->displayName() }}</td>
-                                        <td>{{ $batch->displayQuantity() }}</td>
+                                @foreach ($packages as $package)
+                                    @php $qcStage = \App\Enums\PackageQcStage::forStatus($package->status); @endphp
+                                    <tr wire:key="b-{{ $package->id }}" @class(['bg-amber-50/40' => $qcStage])>
+                                        <td class="font-mono text-xs font-medium text-slate-700">{{ $package->public_code }}</td>
+                                        <td>{{ $package->displayName() }}</td>
+                                        <td>{{ $package->displayQuantity() }}</td>
                                         <td>
-                                            <x-state-pill :state="$batch->status" />
+                                            <x-state-pill :state="$package->status" />
                                             @if ($qcStage)
                                                 <div class="mt-1">
                                                     <span class="text-xs font-medium text-amber-700 bg-amber-100 rounded px-2 py-0.5 w-fit border border-amber-200">
@@ -273,7 +295,7 @@
                                             @endif
                                         </td>
                                         <td class="text-right">
-                                            <a href="{{ route('batches.show', $batch->id) }}" wire:navigate
+                                            <a href="{{ route('packages.show', $package->id) }}" wire:navigate
                                                class="{{ $qcStage ? 'btn-primary' : 'btn-secondary' }} !px-3 !py-1.5 whitespace-nowrap">
                                                 {{ $qcStage ? 'Isi Checklist' : 'Detail' }}
                                             </a>
@@ -294,7 +316,7 @@
                     <div class="flex justify-between gap-4">
                         <dt class="text-slate-500">Status</dt>
                         <dd>
-                            <x-state-pill :state="$order->status" />
+                            <x-state-pill :state="$order->status" :label="$order->statusLabel()" />
                             @if ($order->status === \App\Enums\DeliveryOrderStatus::Processing && ! empty($order->status_summary))
                                 <div class="mt-2 flex flex-col items-end gap-1">
                                     @foreach ($order->status_summary as $label => $count)
@@ -308,8 +330,9 @@
                     </div>
                     @foreach ([
                         'Unit Pengirim' => $order->originUnit->name,
-                        'Lokasi Ambil' => $order->pickup_location ?? '—',
-                        'Petugas Pengantar' => $order->courier_name,
+                        'Cara Serah' => $order->handover_method?->label() ?? '—',
+                        'Lokasi' => $order->pickup_location ?? '—',
+                        'Petugas Pengantar' => $order->courier_name ?? '—',
                         'Dibuat Oleh' => $order->submittedBy->name,
                         'Jam Kirim' => $order->sent_at->format('d/m/Y H:i'),
                         'Jumlah Box' => $order->box_count . ' box',
@@ -341,10 +364,10 @@
 
             @if ($canRecord)
                 <div class="card border-sky-200 bg-sky-50/50 p-5">
-                    <h2 class="text-sm font-semibold text-sky-900">Aturan pembuatan label</h2>
+                    <h2 class="text-sm font-semibold text-sky-900">Aturan pembuatan paket</h2>
                     <ul class="mt-2 space-y-1.5 text-sm text-sky-800">
-                        <li><strong>Per Set</strong> — tiap set dapat 1 label QR sendiri, karena tiap set dikemas dan beredar terpisah.</li>
-                        <li><strong>Per Barang</strong> — alat lepasan sejenis digabung dalam 1 label QR berisi sejumlah pcs.</li>
+                        <li><strong>Per Set</strong> — tiap set jadi 1 paket dengan 1 label QR, karena tiap set dikemas dan beredar terpisah.</li>
+                        <li><strong>Per Barang</strong> — tiap alat lepasan jadi 1 paket dengan 1 label QR, supaya tiap alat bisa dilacak sendiri.</li>
                     </ul>
                 </div>
             @endif

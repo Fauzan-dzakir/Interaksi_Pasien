@@ -40,14 +40,14 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($expired as $batch)
-                                        <tr wire:key="ex-{{ $batch->id }}">
-                                            <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
-                                            <td class="font-medium text-slate-900">{{ $batch->displayName() }}</td>
-                                            <td class="text-red-600">{{ $batch->sterilization_expired_at->format('d/m/Y H:i') }}</td>
+                                    @foreach ($expired as $package)
+                                        <tr wire:key="ex-{{ $package->id }}">
+                                            <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
+                                            <td class="font-medium text-slate-900">{{ $package->displayName() }}</td>
+                                            <td class="text-red-600">{{ $package->sterilization_expired_at->format('d/m/Y H:i') }}</td>
                                             <td class="text-right">
-                                                <button wire:click="reSterilize({{ $batch->id }})"
-                                                        wire:confirm="Kirim {{ $batch->public_code }} balik untuk sterilisasi ulang?"
+                                                <button wire:click="reSterilize({{ $package->id }})"
+                                                        wire:confirm="Kirim {{ $package->public_code }} balik untuk sterilisasi ulang?"
                                                         class="btn-secondary !px-3 !py-1.5">Sterilisasi Ulang</button>
                                             </td>
                                         </tr>
@@ -84,17 +84,17 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($available as $batch)
-                                    <tr wire:key="av-{{ $batch->id }}">
+                                @forelse ($available as $package)
+                                    <tr wire:key="av-{{ $package->id }}">
                                         <td>
-                                            <input type="checkbox" wire:model.live="selected" value="{{ $batch->id }}"
+                                            <input type="checkbox" wire:model.live="selected" value="{{ $package->id }}"
                                                    class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
                                         </td>
-                                        <td class="font-mono text-xs text-slate-600">{{ $batch->public_code }}</td>
-                                        <td class="font-medium text-slate-900">{{ $batch->displayName() }}</td>
-                                        <td>{{ $batch->displayQuantity() }}</td>
+                                        <td class="font-mono text-xs text-slate-600">{{ $package->public_code }}</td>
+                                        <td class="font-medium text-slate-900">{{ $package->displayName() }}</td>
+                                        <td>{{ $package->displayQuantity() }}</td>
                                         <td class="font-mono text-xs text-slate-500">
-                                            {{ $batch->currentDeliveryOrder?->order_number ?? '—' }}
+                                            {{ $package->currentDeliveryOrder?->order_number ?? '—' }}
                                         </td>
                                     </tr>
                                 @empty
@@ -184,7 +184,7 @@
                                 <tr wire:key="hist-{{ $pickup->id }}">
                                     <td class="font-mono text-xs font-medium text-slate-900">{{ $pickup->pickup_number }}</td>
                                     <td class="font-medium text-slate-800">{{ $pickup->originUnit->name }}</td>
-                                    <td>{{ $pickup->item_batches_count }} alat</td>
+                                    <td>{{ $pickup->packages_count }} alat</td>
                                     <td class="text-slate-600">{{ $pickup->delivery_method->label() }}</td>
                                     <td>
                                         {{ $pickup->dispatched_at->format('d/m/Y H:i') }}
@@ -245,7 +245,7 @@
                         </div>
                         <div class="mt-0.5 text-sm text-slate-600">{{ $pickup->originUnit->name }}</div>
                         <div class="text-xs text-slate-400">
-                            {{ $pickup->item_batches_count }} alat · {{ $pickup->delivery_method->label() }}
+                            {{ $pickup->packages_count }} alat · {{ $pickup->delivery_method->label() }}
                         </div>
                     </div>
                 @empty

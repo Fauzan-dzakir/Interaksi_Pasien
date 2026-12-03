@@ -7,17 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Mencatat penggantian barcode lama menjadi barcode baru. */
-#[Fillable(['old_item_batch_id', 'new_item_batch_id', 'created_by_user_id', 'reason'])]
-class ItemBatchSupersession extends Model
+#[Fillable(['old_package_id', 'new_package_id', 'created_by_user_id', 'reason'])]
+class PackageSupersession extends Model
 {
-    public function oldBatch(): BelongsTo
+    public function oldPackage(): BelongsTo
     {
-        return $this->belongsTo(ItemBatch::class, 'old_item_batch_id');
+        return $this->belongsTo(Package::class, 'old_package_id');
     }
 
-    public function newBatch(): BelongsTo
+    public function newPackage(): BelongsTo
     {
-        return $this->belongsTo(ItemBatch::class, 'new_item_batch_id');
+        return $this->belongsTo(Package::class, 'new_package_id');
     }
 
     public function createdBy(): BelongsTo
