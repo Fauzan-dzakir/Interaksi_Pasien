@@ -67,6 +67,12 @@ class Dashboard extends Component
             'atUnitCount' => $activePackages->filter(fn (Package $b) => $b->zone() === ZoneBucket::AtUnit)->count(),
             'awaitingIntake' => DeliveryOrder::forUnit($unitId)->awaitingIntake()->count(),
             'awaitingConfirm' => Pickup::forUnit($unitId)->pending()->count(),
+            // Paket steril di unit yang sudah lewat ED — jangan dipakai, kirim balik ke CSSD.
+            'expiredAtUnit' => Package::where('origin_unit_id', $unitId)
+                ->whereIn('status', [PackageStatus::PickedUp, PackageStatus::ReadyForPickup])
+                ->whereNotNull('sterilization_expired_at')
+                ->where('sterilization_expired_at', '<', now())
+                ->count(),
             'recentOrders' => DeliveryOrder::forUnit($unitId)
                 ->with('originUnit')
                 ->whereIn('status', [

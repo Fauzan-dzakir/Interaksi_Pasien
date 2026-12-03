@@ -99,6 +99,12 @@ class Package extends Model
             ?? SterilizationMethod::Autoclave;
     }
 
+    /** Lewat tanggal kedaluwarsa steril — tidak boleh diantar ke unit atau dipakai. */
+    public function isSterileExpired(): bool
+    {
+        return $this->sterilization_expired_at !== null && $this->sterilization_expired_at->isPast();
+    }
+
     /** Order-order yang mendeklarasikan paket ini sebagai isi kiriman balik ke CSSD. */
     public function declaredInOrders(): BelongsToMany
     {

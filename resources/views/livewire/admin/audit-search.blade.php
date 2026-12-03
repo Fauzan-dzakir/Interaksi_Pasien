@@ -24,7 +24,7 @@
             <div class="lg:col-span-2">
                 <label class="field-label" for="q">Kode label / nama alat / nomor order</label>
                 <input wire:model.live.debounce.300ms="search" id="q" type="search"
-                       class="field-input" placeholder="mis. CSSD-7F3K9M2P atau Set Bedah Minor">
+                       class="field-input" placeholder="mis. CSSD-7F3K9M2P, Set Bedah Minor, DO-..., LD-...">
             </div>
 
             <div>

@@ -63,6 +63,12 @@ class BarcodeReplacementService
                     throw new InvalidArgumentException("Barcode {$old->public_code} sudah tidak aktif dan tidak bisa diganti.");
                 }
 
+                // Perakitan ulang hanya di zona bersih sebelum dikemas — bukan alat
+                // yang sudah steril, sudah di unit, atau masih kotor.
+                if (! in_array($old->status, [PackageStatus::CleanlinessCheckPending, PackageStatus::CleanPendingPack], true)) {
+                    throw new InvalidArgumentException("Barcode {$old->public_code} berstatus \"{$old->status->label()}\" — hanya bisa diganti setelah lolos cek kebersihan dan sebelum dikemas.");
+                }
+
                 if ($old->supersededBy()->exists()) {
                     throw new InvalidArgumentException("Barcode {$old->public_code} sudah pernah diganti sebelumnya.");
                 }

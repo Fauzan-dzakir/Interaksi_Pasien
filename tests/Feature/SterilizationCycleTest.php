@@ -79,6 +79,8 @@ class SterilizationCycleTest extends TestCase
         app(PackageTransitionService::class)->loadIntoCycle($package, $cycle, $this->cssd);
         $sterilizedAt = now()->copy();
 
+        app(SterilizationCycleService::class)->finish($cycle, ['chemical_indicator_pass' => true], $this->cssd);
+
         // Baru tiga hari kemudian lolos cek steril & masuk gudang.
         $this->travel(3)->days();
         $transitions = app(PackageTransitionService::class);
@@ -201,6 +203,88 @@ class SterilizationCycleTest extends TestCase
 
         $unitUsers = User::where('unit_id', $this->ibs->id)->where('is_active', true)->get();
         Notification::assertSentTo($unitUsers, PackageIssueReported::class);
+    }
+
+    #[Test]
+    public function paket_tidak_bisa_cek_steril_sebelum_siklusnya_selesai(): void
+    {
+        $package = $this->makePackage();
+        $service = app(SterilizationCycleService::class);
+        $transitions = app(PackageTransitionService::class);
+        $cycle = $service->start($this->sterilizer(SterilizationMethod::Autoclave), $this->cssd);
+        $transitions->loadIntoCycle($package, $cycle, $this->cssd);
+
+        try {
+            $transitions->transition($package->fresh(), PackageStatus::SterileCheckPending, $this->cssd);
+            $this->fail('Cek steril seharusnya ditolak selama siklus berjalan.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('belum selesai', $e->getMessage());
+        }
+
+        $service->finish($cycle, ['chemical_indicator_pass' => true], $this->cssd);
+        $this->assertTrue($transitions->transition($package->fresh(), PackageStatus::SterileCheckPending, $this->cssd));
+    }
+
+    #[Test]
+    public function indikator_biologi_gagal_belakangan_menarik_paket_dari_gudang_dan_membuka_lagi_order(): void
+    {
+        $service = app(SterilizationCycleService::class);
+        $transitions = app(PackageTransitionService::class);
+
+        $order = \App\Models\DeliveryOrder::forceCreate([
+            'order_number' => 'DO-TEST-0001',
+            'origin_unit_id' => $this->ibs->id,
+            'submitted_by_user_id' => User::firstWhere('email', 'ibs@rskemenkes.test')->id,
+            'sent_at' => now(),
+            'box_count' => 1,
+            'status' => \App\Enums\DeliveryOrderStatus::Processing,
+        ]);
+        $package = $this->makePackage();
+        $package->forceFill(['current_delivery_order_id' => $order->id])->save();
+
+        $cycle = $service->start($this->sterilizer(SterilizationMethod::Autoclave), $this->cssd);
+        $transitions->loadIntoCycle($package, $cycle, $this->cssd);
+        $service->finish($cycle, ['chemical_indicator_pass' => true], $this->cssd);
+        $transitions->transition($package->fresh(), PackageStatus::SterileCheckPending, $this->cssd);
+        $transitions->transition($package->fresh(), PackageStatus::InStorage, $this->cssd);
+        app(\App\Services\DeliveryOrderService::class)->syncStatus($order->fresh(), $this->cssd);
+        $this->assertSame(\App\Enums\DeliveryOrderStatus::ReadyForDistribution, $order->fresh()->status);
+
+        // Hasil BI keluar keesokan harinya: gagal.
+        $this->travel(1)->days();
+        $result = $service->recordBiologicalResult($cycle->fresh(), false, $this->cssd);
+
+        $this->assertSame(1, $result['recalled']);
+        $this->assertSame(CycleResult::Failed, $cycle->fresh()->result);
+        $this->assertSame(PackageStatus::Packaging, $package->fresh()->status);
+        $this->assertSame(\App\Enums\DeliveryOrderStatus::Processing, $order->fresh()->status);
+
+        $this->expectException(InvalidArgumentException::class);
+        $service->recordBiologicalResult($cycle->fresh(), true, $this->cssd);
+    }
+
+    #[Test]
+    public function paket_kedaluwarsa_tidak_bisa_diantar_atau_dipakai(): void
+    {
+        $transitions = app(PackageTransitionService::class);
+
+        $inStorage = $this->makePackage(PackageStatus::InStorage);
+        $inStorage->forceFill(['sterilization_expired_at' => now()->subDay()])->save();
+
+        $atUnit = $this->makePackage(PackageStatus::PickedUp);
+        $atUnit->forceFill(['sterilization_expired_at' => now()->subDay()])->save();
+
+        foreach ([[$inStorage, PackageStatus::ReadyForPickup], [$atUnit, PackageStatus::InUse]] as [$package, $target]) {
+            try {
+                $transitions->transition($package->fresh(), $target, $this->cssd);
+                $this->fail("{$target->label()} seharusnya ditolak untuk paket kedaluwarsa.");
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('KEDALUWARSA', $e->getMessage());
+            }
+        }
+
+        $this->assertSame(PackageStatus::InStorage, $inStorage->fresh()->status);
+        $this->assertSame(PackageStatus::PickedUp, $atUnit->fresh()->status);
     }
 
     #[Test]

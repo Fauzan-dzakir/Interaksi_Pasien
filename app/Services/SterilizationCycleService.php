@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CycleResult;
+use App\Models\DeliveryOrder;
 use App\Models\Package;
 use App\Models\SterilizationCycle;
 use App\Models\Sterilizer;
@@ -24,6 +25,7 @@ class SterilizationCycleService
     public function __construct(
         private readonly DocumentNumberGenerator $numbers,
         private readonly PackageTransitionService $transitions,
+        private readonly DeliveryOrderService $orders,
     ) {}
 
     public function start(Sterilizer $sterilizer, User $operator): SterilizationCycle
@@ -83,11 +85,47 @@ class SterilizationCycleService
             return ['recalled' => 0, 'outside' => collect()];
         }
 
+        return $this->recall($cycle, $actor);
+    }
+
+    /**
+     * Hasil indikator biologi biasanya baru keluar beberapa jam sampai 1-2 hari
+     * setelah mesin selesai. Dicatat belakangan di siklus yang sudah "Lolos";
+     * bila gagal, siklus jadi GAGAL dan paketnya ditarik — termasuk yang sudah
+     * terlanjur di gudang atau di unit.
+     *
+     * @return array{recalled: int, outside: \Illuminate\Support\Collection<int, Package>}
+     */
+    public function recordBiologicalResult(SterilizationCycle $cycle, bool $passed, User $actor): array
+    {
+        if ($cycle->result !== CycleResult::Passed || $cycle->biological_indicator_pass !== null) {
+            throw new InvalidArgumentException("Hasil indikator biologi siklus {$cycle->cycle_number} sudah tercatat atau siklus belum selesai.");
+        }
+
+        $stamp = now()->format('d/m/Y H:i').' oleh '.$actor->name;
+        $cycle->update([
+            'biological_indicator_pass' => $passed,
+            'result' => $passed ? CycleResult::Passed : CycleResult::Failed,
+            'notes' => trim(($cycle->notes ?? '')."\n[Indikator biologi ".($passed ? 'lolos' : 'GAGAL')." — dicatat {$stamp}]"),
+        ]);
+
+        return $passed ? ['recalled' => 0, 'outside' => collect()] : $this->recall($cycle, $actor);
+    }
+
+    /** @return array{recalled: int, outside: \Illuminate\Support\Collection<int, Package>} */
+    private function recall(SterilizationCycle $cycle, User $actor): array
+    {
         $result = $this->transitions->recallFailedCycle($cycle, $actor);
 
         // Paket yang sudah terlanjur di unit wajib diberitahukan — jangan dipakai.
         foreach ($result['outside'] as $package) {
             $this->notifyUnit($package, $cycle);
+        }
+
+        // Paket yang ditarik kembali ke Pengemasan membuat ordernya "Sedang Diproses" lagi.
+        $orderIds = $cycle->packages()->whereNotNull('current_delivery_order_id')->distinct()->pluck('current_delivery_order_id');
+        foreach (DeliveryOrder::whereIn('id', $orderIds)->get() as $order) {
+            $this->orders->syncStatus($order, $actor);
         }
 
         return $result;

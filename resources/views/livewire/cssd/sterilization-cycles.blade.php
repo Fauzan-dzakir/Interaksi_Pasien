@@ -126,7 +126,15 @@
                                     </td>
                                     <td class="text-xs">
                                         Kimia: {{ $cycle->chemical_indicator_pass ? 'lolos' : 'gagal' }}<br>
-                                        Biologi: {{ is_null($cycle->biological_indicator_pass) ? '—' : ($cycle->biological_indicator_pass ? 'lolos' : 'gagal') }}
+                                        Biologi: {{ is_null($cycle->biological_indicator_pass) ? 'belum ada' : ($cycle->biological_indicator_pass ? 'lolos' : 'gagal') }}
+                                        @if (is_null($cycle->biological_indicator_pass) && $cycle->result === \App\Enums\CycleResult::Passed)
+                                            <div class="mt-1 flex gap-1">
+                                                <button type="button" wire:click="recordBiological({{ $cycle->id }}, '1')" class="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100">BI lolos</button>
+                                                <button type="button" wire:click="recordBiological({{ $cycle->id }}, '0')"
+                                                        wire:confirm="Indikator biologi GAGAL? Semua paket siklus ini akan ditarik, termasuk yang sudah di gudang/unit."
+                                                        class="rounded bg-red-50 px-1.5 py-0.5 text-red-700 ring-1 ring-red-200 hover:bg-red-100">BI gagal</button>
+                                            </div>
+                                        @endif
                                     </td>
                                     <td>{{ $cycle->packages_count }}</td>
                                     <td>

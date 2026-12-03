@@ -59,7 +59,9 @@ class AuditSearch extends Component
                     $sub->where('public_code', 'like', '%'.strtoupper($term).'%')
                         ->orWhereHas('instrumentSet', fn ($s) => $s->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%"))
                         ->orWhereHas('item', fn ($s) => $s->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%"))
-                        ->orWhereHas('currentDeliveryOrder', fn ($s) => $s->where('order_number', 'like', "%{$term}%"));
+                        ->orWhereHas('currentDeliveryOrder', fn ($s) => $s->where('order_number', 'like', "%{$term}%"))
+                        // Nomor siklus mesin (LD-...) -> semua paket di siklus itu, untuk recall.
+                        ->orWhereHas('sterilizationCycle', fn ($s) => $s->where('cycle_number', 'like', '%'.strtoupper($term).'%'));
                 });
             })
             ->when($this->filterUnit, fn ($q) => $q->where('origin_unit_id', $this->filterUnit))

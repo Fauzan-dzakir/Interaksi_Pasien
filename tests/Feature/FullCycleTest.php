@@ -145,6 +145,10 @@ class FullCycleTest extends TestCase
                 $component->call('handleScan', $package->public_code, 'hid_scanner');
             }
 
+            if ($station === ScanStation::Sterilizing) {
+                $this->finishRunningCycles($this->cssd);
+            }
+
             foreach ($packages as $package) {
                 $this->assertSame(
                     $expected,
@@ -467,5 +471,15 @@ class FullCycleTest extends TestCase
         return \App\Models\Sterilizer::active()->get()
             ->mapWithKeys(fn ($s) => [$s->method->value => $service->start($s, $operator)->id])
             ->all();
+    }
+
+    /** Mesin selesai & lolos untuk semua siklus yang berjalan (sebelum cek label steril). */
+    private function finishRunningCycles(\App\Models\User $operator): void
+    {
+        $service = app(\App\Services\SterilizationCycleService::class);
+
+        foreach (\App\Models\SterilizationCycle::running()->get() as $cycle) {
+            $service->finish($cycle, ['chemical_indicator_pass' => true], $operator);
+        }
     }
 }

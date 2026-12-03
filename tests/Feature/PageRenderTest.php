@@ -98,6 +98,10 @@ class PageRenderTest extends TestCase
                 $component->set('cycleId', (string) $cycles[$b->fresh()->effectiveSterilizationMethod()->value]);
                 $component->call('handleScan', $b->public_code, 'hid_scanner');
             }
+
+            if ($station === ScanStation::Sterilizing) {
+                $this->finishRunningCycles($this->cssd);
+            }
         }
 
         // Satu serah terima menggantung, supaya kotak masuk penerimaan unit terisi.
@@ -205,5 +209,15 @@ class PageRenderTest extends TestCase
         return \App\Models\Sterilizer::active()->get()
             ->mapWithKeys(fn ($s) => [$s->method->value => $service->start($s, $operator)->id])
             ->all();
+    }
+
+    /** Mesin selesai & lolos untuk semua siklus yang berjalan (sebelum cek label steril). */
+    private function finishRunningCycles(\App\Models\User $operator): void
+    {
+        $service = app(\App\Services\SterilizationCycleService::class);
+
+        foreach (\App\Models\SterilizationCycle::running()->get() as $cycle) {
+            $service->finish($cycle, ['chemical_indicator_pass' => true], $operator);
+        }
     }
 }

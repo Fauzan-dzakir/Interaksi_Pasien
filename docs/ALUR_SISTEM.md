@@ -124,8 +124,8 @@ unit per jenis alat selalu benar, dan yang ditutup duluan adalah yang paling dek
 | B1 | Inspeksi, pelumasan, susun set, kemas sesuai metode (Autoclave: pouch kertas-plastik; Plasma/EO: Tyvek). **Tempel label steril**: QR, metode, indikator kimia; kolom tanggal steril & ED diisi saat masuk mesin. | CSSD | **Cetak Label**, lalu Stasiun Scan "Pengemasan & Pelabelan". Metode default dari master alat/set, bisa diganti di detail paket. Checklist QC *Bersih/Packaging* opsional. | `Pengemasan & Pelabelan` |
 | B2 | Paket menunggu siklus mesin berikutnya; plasma/EO menunggu sampai cukup banyak (lihat Bagian 5) | CSSD | Stasiun Scan "Antre Siklus Mesin" (atau lolos checklist QC *Bersih/Packaging*). Menu **Siklus Mesin** menampilkan jumlah antrean per metode + CITO. | `Menunggu Siklus Mesin` |
 | B3 | Paket masuk mesin (Autoclave / Plasma H2O2 / EO) | CSSD | **Siklus Mesin** → "Mulai Siklus", lalu Stasiun Scan "Sterilisasi" dengan memilih siklus itu. Metode paket harus sama dengan mesin. Tanggal steril & ED dicatat di sini. | `Proses Sterilisasi` |
-| B4 | Keluar mesin, menunggu cek indikator | CSSD | Stasiun Scan "Cek Label Steril" | `Menunggu Cek Label Steril` |
-| B4b | Mesin selesai | CSSD | **Siklus Mesin** → "Mesin Selesai": isi suhu, tekanan, lama paparan, indikator kimia & biologi. **Indikator gagal → semua paket siklus itu ditarik** ke `Pengemasan`; unit yang sudah memegang paket dari siklus itu dapat notifikasi "JANGAN DIPAKAI". | Siklus: `Lolos` / `Gagal (Recall)` |
+| B4 | Keluar mesin, menunggu cek indikator | CSSD | Stasiun Scan "Cek Label Steril". **Ditolak bila siklusnya belum diselesaikan** di menu Siklus Mesin. | `Menunggu Cek Label Steril` |
+| B4b | Mesin selesai | CSSD | **Siklus Mesin** → "Mesin Selesai": isi suhu, tekanan, lama paparan, indikator kimia & biologi. **Indikator gagal → semua paket siklus itu ditarik** ke `Pengemasan` dan ordernya kembali `Sedang Diproses`; unit yang sudah memegang paket dari siklus itu dapat notifikasi "JANGAN DIPAKAI". Hasil **indikator biologi** yang baru keluar 1–2 hari kemudian dicatat belakangan lewat tombol "BI lolos / BI gagal" di Riwayat Siklus — BI gagal memicu recall yang sama, termasuk paket yang sudah di gudang/unit. Paket satu siklus bisa dicari lewat **Telusur Alat** dengan nomor `LD-...`. | Siklus: `Lolos` / `Gagal (Recall)` |
 | B5 | Cek perubahan warna indikator & hasil print mesin per paket | CSSD | Stasiun Scan "Lolos Cek Steril → Gudang", atau checklist QC *Steril*. Foto dokumentasi bisa diunggah di detail paket. | Lolos: `Tersimpan di Gudang Steril`. Gagal: kemas ulang (`Pengemasan`) atau cuci ulang (`Proses Pencucian`) |
 
 ### 4.4 CSSD — Gudang & Pengantaran
@@ -133,7 +133,7 @@ unit per jenis alat selalu benar, dan yang ditutup duluan adalah yang paling dek
 | # | Kejadian fisik | Siapa | Aksi di sistem | Status sistem |
 |---|---|---|---|---|
 | D1 | Paket disimpan di gudang steril | CSSD | — | `Tersimpan di Gudang Steril`. Order: `Selesai Diproses (Siap Distribusi)` bila semua paket order sudah lewat zona bersih. |
-| D2 | Paket di gudang melewati tanggal kedaluwarsa | CSSD | **Distribusi** → tombol sterilisasi ulang | kembali ke `Pengemasan & Pelabelan` |
+| D2 | Paket di gudang melewati tanggal kedaluwarsa | CSSD | **Distribusi** → tombol sterilisasi ulang. Sistem **menolak** mengantar paket kedaluwarsa. | kembali ke `Pengemasan & Pelabelan` |
 | D3 | Paket diantar CSSD ke unit (selalu diantar, tidak ada opsi diambil unit) | CSSD | **Distribusi**: pilih unit, centang paket → "Serahkan Alat". Nomor `PU-...` dibuat, unit dapat notifikasi. | `Diantar ke Unit` |
 | D4 | Unit menerima paket | Unit | Kembali ke langkah **U1** | `Diterima Unit`. Order: `Selesai` bila semua paket sudah di unit. |
 
@@ -226,7 +226,10 @@ Semua celah di bawah ini **sudah diperbaiki** di branch `fix/alur-cssd` (dilindu
 8. ~~Pilihan "Diambil Unit" di Distribusi~~ — dihapus; nilai lama tetap terbaca untuk riwayat.
 9. ~~Istilah "batch"~~ — diganti "paket" (`Package`).
 10. ~~Pembersihan data menghapus jejak audit~~ — kini hanya menghapus file foto lama & notifikasi terbaca lama; order/paket/riwayat tidak pernah dihapus. Terjadwal harian (perlu cron cPanel `schedule:run`).
-11. **Ditemukan saat perbaikan:** MariaDB lama diam-diam memberi `ON UPDATE CURRENT_TIMESTAMP` ke kolom waktu pertama tiap tabel, sehingga "waktu kirim" order dan "waktu antar" serah terima tertimpa setiap baris diperbarui. Sudah diperbaiki; waktu antar serah terima dipulihkan otomatis. Waktu kirim order lama **tidak bisa dipulihkan** karena diketik unit.
+11. **Paket kedaluwarsa** kini tidak bisa diantar ke unit maupun ditandai dipakai. Unit melihat ED tiap paket di Pendataan Alat di Unit dan peringatan merah di dashboard; saat Buat Order, paket kedaluwarsa ikut terpilih lebih dulu untuk dikirim balik.
+12. **Siklus mesin:** paket tidak bisa lolos cek steril sebelum siklusnya diselesaikan; hasil indikator biologi bisa dicatat belakangan dan memicu recall bila gagal.
+13. **Ganti Barcode** kini ditolak di server untuk paket di luar zona bersih (sebelumnya hanya dicegah di tampilan).
+14. **Ditemukan saat perbaikan:** MariaDB lama diam-diam memberi `ON UPDATE CURRENT_TIMESTAMP` ke kolom waktu pertama tiap tabel, sehingga "waktu kirim" order dan "waktu antar" serah terima tertimpa setiap baris diperbarui. Sudah diperbaiki; waktu antar serah terima dipulihkan otomatis. Waktu kirim order lama **tidak bisa dipulihkan** karena diketik unit.
 
 ---
 

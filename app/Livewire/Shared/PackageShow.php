@@ -153,7 +153,7 @@ class PackageShow extends Component
                 'Checklist QC — '.$stage->label(),
                 $summary,
             );
-        } catch (InvalidTransitionException $e) {
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             $this->addError('checklist', $e->getMessage());
 
             return;
@@ -219,7 +219,7 @@ class PackageShow extends Component
                 \App\Enums\ScanInputMethod::Manual,
                 'Tindakan dari halaman detail',
             );
-        } catch (InvalidTransitionException $e) {
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             $this->addError('action', $e->getMessage());
 
             return;

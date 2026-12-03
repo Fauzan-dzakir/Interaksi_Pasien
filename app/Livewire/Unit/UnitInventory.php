@@ -10,6 +10,7 @@ use App\Models\Package;
 use App\Models\PackageUsageMark;
 use App\Services\PackageTransitionService;
 use App\Services\PublicCodeGenerator;
+use InvalidArgumentException;
 use Livewire\Component;
 
 /**
@@ -63,6 +64,12 @@ class UnitInventory extends Component
             return;
         }
 
+        if ($package->isSterileExpired()) {
+            $this->flash('error', "{$package->displayName()} ({$code}) sudah KEDALUWARSA steril sejak {$package->sterilization_expired_at->format('d/m/Y')} — jangan dipakai, kirim balik ke CSSD.");
+
+            return;
+        }
+
         // Untuk set: scan barcode luarnya berarti seluruh isi set dipakai (tray dibuka).
         // Kalau cuma sebagian isi set yang dipakai, tandai lewat checklist di tabel, bukan scan ini.
         if ($package->package_type === PackageType::Set) {
@@ -83,7 +90,7 @@ class UnitInventory extends Component
                 ScanInputMethod::HidScanner,
                 'Pendataan Alat di Unit — scan pemakaian',
             );
-        } catch (InvalidTransitionException $e) {
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             $this->flash('error', $e->getMessage());
 
             return;
@@ -114,7 +121,7 @@ class UnitInventory extends Component
                 ScanInputMethod::Manual,
                 'Pendataan Alat di Unit — tandai pemakaian',
             );
-        } catch (InvalidTransitionException $e) {
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             $this->addError('packages', $e->getMessage());
         }
     }
@@ -173,7 +180,7 @@ class UnitInventory extends Component
                 ScanInputMethod::Manual,
                 'Pendataan Alat di Unit — konfirmasi pemakaian isi set',
             );
-        } catch (InvalidTransitionException $e) {
+        } catch (InvalidTransitionException|InvalidArgumentException $e) {
             $this->addError('packages', $e->getMessage());
 
             return;

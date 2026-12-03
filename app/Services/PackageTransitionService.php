@@ -34,6 +34,7 @@ class PackageTransitionService
      * @return bool true bila status benar-benar berubah, false bila scan berulang.
      *
      * @throws InvalidTransitionException
+     * @throws InvalidArgumentException siklus mesin paket belum selesai
      */
     public function transition(
         Package $package,
@@ -54,6 +55,26 @@ class PackageTransitionService
 
             if (! $locked->status->canTransitionTo($target)) {
                 throw new InvalidTransitionException($locked->status, $target, $locked->public_code);
+            }
+
+            // Paket baru boleh keluar mesin setelah siklusnya selesai dan lolos —
+            // tanpa ini paket bisa sampai gudang/unit sebelum hasil indikator ada.
+            if ($target === PackageStatus::SterileCheckPending && $locked->sterilization_cycle_id) {
+                $cycle = SterilizationCycle::find($locked->sterilization_cycle_id);
+
+                if ($cycle?->result === CycleResult::Running) {
+                    throw new InvalidArgumentException(
+                        "Siklus {$cycle->cycle_number} belum selesai — isi hasilnya di menu Siklus Mesin dulu."
+                    );
+                }
+            }
+
+            // Paket kedaluwarsa tidak boleh diantar ke unit atau dipakai ke pasien.
+            if (in_array($target, [PackageStatus::ReadyForPickup, PackageStatus::InUse], true) && $locked->isSterileExpired()) {
+                throw new InvalidArgumentException(
+                    "Paket {$locked->public_code} sudah KEDALUWARSA steril sejak {$locked->sterilization_expired_at->format('d/m/Y')} — "
+                    .'jangan dipakai, kirim balik ke CSSD untuk disterilkan ulang.'
+                );
             }
 
             $this->apply($locked, $target, $actor, $inputMethod, $station, $note, $metadata, false);

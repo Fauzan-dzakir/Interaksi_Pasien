@@ -26,6 +26,18 @@
         </div>
     @endif
 
+    @if ($expiredAtUnit > 0)
+        <div class="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-200 font-semibold text-red-900">
+                {{ $expiredAtUnit }}
+            </span>
+            <span class="text-sm text-red-900">
+                Paket steril di unit Anda sudah <strong>kedaluwarsa</strong>. Jangan dipakai — kirim balik ke CSSD lewat Buat Order.
+            </span>
+            <a href="{{ route('unit.inventory') }}" wire:navigate class="btn-secondary ml-auto shrink-0">Lihat Paket</a>
+        </div>
+    @endif
+
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($trackedZones as $row)
             <button wire:click="$set('zoneFilter', '{{ $zoneFilter === $row['zone']->value ? '' : $row['zone']->value }}')"

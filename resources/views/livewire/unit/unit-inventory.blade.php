@@ -44,6 +44,17 @@
                                     <div>
                                         <span class="font-mono text-xs text-slate-500">{{ $package->public_code }}</span>
                                         <div class="font-medium text-slate-900">{{ $package->displayName() }}</div>
+                                        @if ($package->sterilization_expired_at)
+                                            <div @class([
+                                                'text-xs',
+                                                'font-semibold text-red-600' => $package->isSterileExpired(),
+                                                'text-amber-600' => ! $package->isSterileExpired() && $package->sterilization_expired_at->lte(now()->addDays(30)),
+                                                'text-slate-500' => $package->sterilization_expired_at->gt(now()->addDays(30)),
+                                            ])>
+                                                ED {{ $package->sterilization_expired_at->format('d/m/Y') }}
+                                                @if ($package->isSterileExpired()) — KEDALUWARSA, jangan dipakai, kirim balik ke CSSD @endif
+                                            </div>
+                                        @endif
                                     </div>
 
                                     @if ($package->package_type === \App\Enums\PackageType::Individual)

@@ -119,6 +119,26 @@ class SterilizationCycles extends Component
         session()->flash('status', $message);
     }
 
+    /** Hasil indikator biologi yang keluar belakangan (lihat SterilizationCycleService). */
+    public function recordBiological(int $cycleId, string $pass, SterilizationCycleService $service): void
+    {
+        $this->authorize('advanceStage', Package::class);
+        $cycle = SterilizationCycle::findOrFail($cycleId);
+
+        try {
+            $result = $service->recordBiologicalResult($cycle, $pass === '1', auth()->user());
+        } catch (InvalidArgumentException $e) {
+            session()->flash('status', $e->getMessage());
+
+            return;
+        }
+
+        session()->flash('status', $pass === '1'
+            ? "Indikator biologi siklus {$cycle->cycle_number} lolos."
+            : "Siklus {$cycle->cycle_number} GAGAL (indikator biologi). {$result['recalled']} paket ditarik ke Pengemasan."
+                .($result['outside']->isNotEmpty() ? " {$result['outside']->count()} paket sudah di unit — unitnya sudah diberi notifikasi." : ''));
+    }
+
     public function openEdit(int $cycleId): void
     {
         abort_unless(auth()->user()->isAdmin(), 403);

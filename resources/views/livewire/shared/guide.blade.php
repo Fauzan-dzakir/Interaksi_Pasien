@@ -132,7 +132,8 @@
             <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
                 <p>Setelah dikemas, paket berstatus <strong>Menunggu Siklus Mesin</strong>. Metode sterilisasi tiap paket diambil dari master alat/set (bisa diganti di halaman detail paket sebelum masuk mesin, mis. set yang berisi alat tidak tahan panas).</p>
                 <p>Di menu <strong>Siklus Mesin</strong>: klik "Mulai Siklus" untuk satu mesin, lalu di Stasiun Scan tahap <strong>Sterilisasi</strong> pilih siklus itu dan scan paketnya. Paket hanya bisa masuk siklus dengan metode yang sama. Tanggal steril &amp; tanggal kedaluwarsa (ED) dicatat saat paket masuk mesin. Plasma/EO boleh ditunggu sampai paketnya cukup banyak, kecuali ada CITO — kartu antrean di atas halaman membantu memutuskan.</p>
-                <p>Setelah mesin selesai, klik "Mesin Selesai" dan isi suhu, tekanan, lama paparan, serta hasil indikator. Kalau ada indikator <strong>gagal</strong>, semua paket siklus itu otomatis ditarik kembali ke Pengemasan, dan unit yang terlanjur memegang paket dari siklus itu mendapat notifikasi "JANGAN DIPAKAI".</p>
+                <p>Setelah mesin selesai, klik "Mesin Selesai" dan isi suhu, tekanan, lama paparan, serta hasil indikator. Kalau ada indikator <strong>gagal</strong>, semua paket siklus itu otomatis ditarik kembali ke Pengemasan, dan unit yang terlanjur memegang paket dari siklus itu mendapat notifikasi "JANGAN DIPAKAI". Paket baru bisa discan "Cek Label Steril" setelah siklusnya diselesaikan.</p>
+                <p>Hasil <strong>indikator biologi</strong> biasanya keluar belakangan — catat lewat tombol "BI lolos" / "BI gagal" di Riwayat Siklus. BI gagal menarik semua paket siklus itu, termasuk yang sudah di gudang atau di unit. Untuk melihat paket satu siklus, cari nomor <span class="font-mono">LD-...</span> di Telusur Alat.</p>
             </div>
         </div>
 
@@ -183,10 +184,10 @@
         <div id="unit-inventory" class="card mt-5 overflow-hidden scroll-mt-4">
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📋 1. Pendataan Alat di Unit</div>
             <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
-                <p>Di sinilah Anda menandai alat yang sudah dipakai — <strong>bukan</strong> di form Buat Order. Daftar di halaman ini menunjukkan alat real-time yang ada di unit Anda (sudah diambil dari CSSD, belum dipakai).</p>
+                <p>Daftar di halaman ini adalah paket steril yang ada di unit Anda (sudah diterima dari CSSD, belum dipakai), lengkap dengan <strong>tanggal kedaluwarsa (ED)</strong>. Paket yang ED-nya lewat ditandai merah — jangan dipakai, kirim balik ke CSSD. Menandai pemakaian di sini <strong>opsional</strong> tapi disarankan, sebaiknya saat paket dibuka selagi labelnya masih ada.</p>
                 <p>Alat lepasan (<strong>Per Barang</strong>): tinggal klik "Tandai Dipakai".</p>
                 <p>Alat dalam <strong>Set</strong>: centang satu per satu isi set yang dipakai, lalu tekan tombol hijau <strong>"Konfirmasi Pemakaian"</strong> di bawahnya. Set baru berpindah status setelah tombol ini ditekan — jadi aman untuk mencentang beberapa alat dulu sebelum konfirmasi, set-nya tidak akan hilang dari daftar sebelum Anda menekan tombol.</p>
-                <p>Alat yang sudah dikonfirmasi dipakai hilang dari daftar real-time ini dan baru muncul lagi di form Buat Order sebagai daftar alat kotor yang siap dikirim balik.</p>
+                <p>Alat yang sudah dikonfirmasi dipakai hilang dari daftar ini. Saat Buat Order Anda cukup mengisi nama alat + jumlah; sistem mendahulukan paket yang sudah ditandai dipakai di sini.</p>
             </div>
         </div>
 
