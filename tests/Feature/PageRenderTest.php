@@ -65,7 +65,6 @@ class PageRenderTest extends TestCase
             ->set('pickup_location_id', 'other')
             ->set('new_location_name', 'OK 2 Gedung A')
             ->set('photos', [UploadedFile::fake()->image('kondisi.jpg')])
-            ->call('addCatalogLine')
             ->set('catalogLines.0.instrument_set_id', (string) InstrumentSet::firstWhere('code', 'SET-MINOR')->id)
             ->call('save');
 

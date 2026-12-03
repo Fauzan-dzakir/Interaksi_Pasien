@@ -194,9 +194,9 @@
             <div class="border-b border-slate-200 px-5 py-4 text-sm font-semibold text-slate-900">📝 2. Buat Order (kirim alat kotor ke CSSD)</div>
             <div class="space-y-1 px-5 py-4 text-sm text-slate-700">
                                 <p><strong>Cara serah:</strong> IBS selalu <em>Dijemput CSSD</em> — cukup buat order, taruh alat kotor di lokasi yang dipilih, petugas CSSD datang dan mendata ulang di sana. Unit lain boleh memilih <em>Diantar Petugas Unit</em> (wajib isi nama pengantar) atau <em>Dijemput CSSD</em> (wajib isi lokasi).</p>
-                <p><strong>Deklarasi wajib:</strong> pilih paket yang sudah ditandai dipakai, dan/atau tambahkan baris dari katalog (set/alat + jumlah) — dipakai untuk alat yang belum punya label, misalnya order pertama. CSSD mencocokkan deklarasi ini dengan hitungan fisik.</p>
+                <p><strong>Deklarasi wajib:</strong> cukup pilih nama set/alat dan isi jumlahnya — tidak perlu memilih paket satu per satu, karena label sudah terbuang bersama bungkus steril. Di pilihan tampil "stok di unit" sebagai bantuan.</p>
                 <p>Isi form: jam kirim/siap dijemput, jumlah box, dan <strong>foto kondisi alat wajib diisi</strong> minimal 1 foto (foto yang salah/blur bisa dihapus sebelum dikirim). Kalau CITO, isi jam kebutuhan saja (tanpa tanggal) — sistem otomatis pakai hari ini atau besok tergantung jam berapa sekarang.</p>
-                <p>Di daftar paket hanya muncul paket unit Anda yang berstatus "dipakai" dan belum ada di order lain yang masih menunggu — jadi satu paket tidak bisa terkirim dua kali. Saat CSSD selesai mendata, paket lama itu ditutup ("Dikirim Balik ke CSSD") dan alatnya didata sebagai paket baru.</p>
+                <p>Sistem otomatis memilih paket unit Anda yang ikut dikirim: yang sudah ditandai dipakai dulu, lalu yang tanggal kedaluwarsanya paling dekat. Saat CSSD selesai mendata, paket-paket itu ditutup ("Dikirim Balik ke CSSD") dan alatnya didata sebagai paket baru.</p>
             </div>
         </div>
 

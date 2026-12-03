@@ -4,3 +4,8 @@
 /vendor-dev/
 /.phpunit.cache
 /.phpunit.result.cache
+
+# Demo lokal
+/public/storage
+# Cache view hasil compile (yang sudah ter-commit tetap di-track)
+/storage/framework/views/*.php

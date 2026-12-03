@@ -63,8 +63,12 @@ class OrderIntake extends Component
             $rows[$key]['qty'] += $qty;
         };
 
-        foreach ($this->order->declaredPackages as $package) {
-            $add($package->package_type->value, $package->instrument_set_id, $package->item_id, 1);
+        // Order baru: deklarasi berupa nama + jumlah (paketnya sekadar hasil pencocokan).
+        // Order lama: deklarasi berupa paket yang dipilih satu per satu.
+        if ($this->order->declaredItems->isEmpty()) {
+            foreach ($this->order->declaredPackages as $package) {
+                $add($package->package_type->value, $package->instrument_set_id, $package->item_id, 1);
+            }
         }
 
         foreach ($this->order->declaredItems as $declared) {

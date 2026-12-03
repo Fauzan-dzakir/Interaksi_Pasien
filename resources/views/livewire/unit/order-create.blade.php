@@ -42,55 +42,21 @@
 
                 {{--
                     Deklarasi isi kiriman — pembanding untuk hitung fisik CSSD, bukan pengganti.
-                    Dua sumber: paket yang sudah ditandai dipakai, dan/atau alat dari katalog
-                    (untuk alat yang belum punya paket di sistem, mis. order pertama unit).
+                    Cukup nama set/alat + jumlah: label paket sudah terbuang bersama bungkus
+                    steril, jadi sistem yang memilih paket mana yang ikut (ED terdekat dulu).
                 --}}
                 <div class="rounded-lg border border-slate-200">
                     <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
                         <h3 class="text-sm font-semibold text-slate-900">Deklarasi Alat yang Dikirim</h3>
                         <p class="mt-0.5 text-xs text-slate-500">
-                            Wajib diisi minimal satu. CSSD tetap menghitung fisiknya sendiri dan mencocokkannya dengan daftar ini.
+                            Isi nama set/alat dan jumlahnya. Sistem otomatis mengurangi stok paket unit Anda
+                            mulai dari yang kedaluwarsanya paling dekat. CSSD tetap menghitung fisiknya sendiri.
                         </p>
                     </div>
 
                     @error('declaredLines') <p class="field-error px-4 pt-3">{{ $message }}</p> @enderror
 
                     <div class="space-y-2 p-4">
-                        <p class="text-xs font-semibold text-slate-600">Paket yang sudah ditandai dipakai</p>
-                        @if ($heldPackages->isEmpty())
-                            <p class="text-xs text-slate-400">
-                                Tidak ada. Tandai pemakaian di
-                                <a href="{{ route('unit.inventory') }}" wire:navigate class="text-teal-700 hover:underline">Pendataan Alat di Unit</a>,
-                                atau pakai katalog di bawah.
-                            </p>
-                        @else
-                            @foreach ($declaredLines as $index => $line)
-                                <div wire:key="declare-line-{{ $index }}" class="flex items-center gap-2">
-                                    <div class="flex-1" wire:ignore x-data="{
-                                        init() {
-                                            let ts = new TomSelect(this.$refs.select, { create: false, placeholder: '— Pilih paket —' });
-                                            ts.on('change', (val) => { $wire.set('declaredLines.{{ $index }}.package_id', val); });
-                                        }
-                                    }">
-                                        <select x-ref="select" class="field-input">
-                                            <option value="">— Pilih paket —</option>
-                                            @foreach ($heldPackages as $package)
-                                                <option value="{{ $package->id }}">{{ $package->public_code }} — {{ $package->displayName() }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-                                    @if (count($declaredLines) > 1)
-                                        <button type="button" wire:click="removeDeclaredLine({{ $index }})"
-                                                class="shrink-0 rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600" title="Hapus baris">&times;</button>
-                                    @endif
-                                </div>
-                            @endforeach
-                            <button type="button" wire:click="addDeclaredLine" class="btn-secondary w-full !py-1.5 text-sm">+ Tambah Paket</button>
-                        @endif
-                    </div>
-
-                    <div class="space-y-2 border-t border-slate-200 p-4">
-                        <p class="text-xs font-semibold text-slate-600">Alat dari katalog (belum punya paket di sistem)</p>
                         @foreach ($catalogLines as $index => $row)
                             <div wire:key="catalog-line-{{ $index }}-{{ $row['package_type'] }}" class="flex flex-wrap items-start gap-2">
                                 <select wire:model.live="catalogLines.{{ $index }}.package_type" class="field-input !w-auto">
@@ -102,7 +68,7 @@
                                         <select wire:model="catalogLines.{{ $index }}.instrument_set_id" class="field-input">
                                             <option value="">— Pilih set —</option>
                                             @foreach ($setOptions as $set)
-                                                <option value="{{ $set->id }}">{{ $set->name }}</option>
+                                                <option value="{{ $set->id }}">{{ $set->name }}@if ($setStock->get($set->id)) — stok di unit: {{ $setStock->get($set->id) }}@endif</option>
                                             @endforeach
                                         </select>
                                         @error("catalogLines.{$index}.instrument_set_id") <p class="field-error">{{ $message }}</p> @enderror
@@ -110,18 +76,20 @@
                                         <select wire:model="catalogLines.{{ $index }}.item_id" class="field-input">
                                             <option value="">— Pilih alat —</option>
                                             @foreach ($itemOptions as $item)
-                                                <option value="{{ $item->id }}">{{ $item->name }} ({{ $item->code }})</option>
+                                                <option value="{{ $item->id }}">{{ $item->name }}@if ($itemStock->get($item->id)) — stok di unit: {{ $itemStock->get($item->id) }}@endif</option>
                                             @endforeach
                                         </select>
                                         @error("catalogLines.{$index}.item_id") <p class="field-error">{{ $message }}</p> @enderror
                                     @endif
                                 </div>
                                 <input wire:model="catalogLines.{{ $index }}.quantity" type="number" min="1" max="99" class="field-input !w-20" title="Jumlah">
+                                @if (count($catalogLines) > 1)
                                 <button type="button" wire:click="removeCatalogLine({{ $index }})"
                                         class="shrink-0 rounded-md p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600" title="Hapus baris">&times;</button>
+                                @endif
                             </div>
                         @endforeach
-                        <button type="button" wire:click="addCatalogLine" class="btn-secondary w-full !py-1.5 text-sm">+ Tambah dari Katalog</button>
+                        <button type="button" wire:click="addCatalogLine" class="btn-secondary w-full !py-1.5 text-sm">+ Tambah Baris</button>
                     </div>
                 </div>
 
@@ -241,74 +209,10 @@
                 yang benar-benar diterima langsung ketahuan.
             </p>
             <p class="mt-3 text-sm text-sky-800">
-                Setelah CSSD menyimpan pendataan, Anda menerima notifikasi dan rincian paket
-                terbuka di halaman order ini. Paket lama yang Anda deklarasikan otomatis ditutup
-                ("Dikirim Balik ke CSSD").
+                Tidak perlu memilih paket satu per satu — labelnya sudah terbuang bersama bungkus steril.
+                Sistem mencocokkan jumlah yang Anda isi dengan paket di unit (yang sudah ditandai dipakai
+                dulu, lalu ED terdekat). Paket itu ditutup ("Dikirim Balik ke CSSD") saat CSSD mendata.
             </p>
         </div>
-    </div>
-
-    {{--
-        Alat yang sudah ditandai dipakai (lewat menu "Pendataan Alat di Unit") — ini
-        alat kotor yang akan ikut dikirim balik lewat order ini. TAMPILAN SAJA, tidak
-        bisa diubah dari sini — untuk menandai alat mana yang dipakai, buka menu
-        "Pendataan Alat di Unit".
-    --}}
-    <div class="card mt-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-            <div>
-                <h2 class="text-sm font-semibold text-slate-900">Alat Kotor (Sudah Dipakai)</h2>
-                <p class="mt-0.5 text-xs text-slate-500">
-                    Paket yang sudah ditandai dipakai — bisa dipilih di "Deklarasi Alat yang Dikirim" di atas.
-                </p>
-            </div>
-            <a href="{{ route('unit.inventory') }}" wire:navigate class="btn-secondary !px-3 !py-1.5 shrink-0">
-                Kelola di Pendataan Alat
-            </a>
-        </div>
-
-        @if ($heldPackages->isEmpty())
-            <div class="px-5 py-8 text-center text-sm text-slate-400">
-                Belum ada alat yang ditandai dipakai. Buka menu
-                <a href="{{ route('unit.inventory') }}" wire:navigate class="text-teal-700 hover:underline">Pendataan Alat di Unit</a>
-                untuk menandainya.
-            </div>
-        @else
-            <div class="divide-y divide-slate-100">
-                @foreach ($heldPackages as $package)
-                    <div wire:key="held-{{ $package->id }}" class="px-5 py-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <span class="font-mono text-xs text-slate-500">{{ $package->public_code }}</span>
-                                <div class="font-medium text-slate-900">{{ $package->displayName() }}</div>
-                            </div>
-                            <x-state-pill :state="$package->status" />
-                        </div>
-
-                        @if ($package->package_type === \App\Enums\PackageType::Set && $package->instrumentSet)
-                            <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-                                <p class="mb-2 text-xs font-semibold text-slate-500">Isi set yang ditandai dipakai</p>
-                                <div class="space-y-1">
-                                    @foreach ($package->instrumentSet->items as $setItem)
-                                        @php
-                                            $mark = $package->usageMarks->firstWhere('item_id', $setItem->id);
-                                            $isUsed = $mark?->is_used ?? false;
-                                        @endphp
-                                        <div class="flex items-center gap-2 text-sm text-slate-700">
-                                            <span @class([
-                                                'text-emerald-600' => $isUsed,
-                                                'text-slate-300' => ! $isUsed,
-                                            ])>{{ $isUsed ? '✓' : '—' }}</span>
-                                            {{ $setItem->name }}
-                                            <span class="text-xs text-slate-400">({{ $setItem->pivot->quantity }}x)</span>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-        @endif
     </div>
 </div>

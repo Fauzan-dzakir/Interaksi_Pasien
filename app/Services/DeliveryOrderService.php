@@ -2,19 +2,21 @@
 
 namespace App\Services;
 
-use App\Enums\PackageType;
 use App\Enums\DeliveryOrderStatus;
 use App\Enums\HandoverMethod;
-use App\Enums\ScanInputMethod;
 use App\Enums\PackageStatus;
+use App\Enums\PackageType;
+use App\Enums\ScanInputMethod;
 use App\Enums\ZoneBucket;
 use App\Models\DeliveryOrder;
+use App\Models\DeliveryOrderDeclaredItem;
 use App\Models\DeliveryOrderEvent;
 use App\Models\DeliveryOrderLine;
 use App\Models\DeliveryOrderLineItemCheck;
 use App\Models\Package;
 use App\Models\User;
 use App\Notifications\IntakeRecorded;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -58,19 +60,73 @@ class DeliveryOrderService
 
             $order->declaredPackages()->attach($declaredPackageIds);
 
+            $matched = 0;
             foreach ($declaredItems as $row) {
-                $order->declaredItems()->create([
+                $declared = $order->declaredItems()->create([
                     'package_type' => $row['package_type'],
                     'instrument_set_id' => $row['package_type'] === PackageType::Set->value ? $row['instrument_set_id'] : null,
                     'item_id' => $row['package_type'] === PackageType::Individual->value ? $row['item_id'] : null,
                     'quantity' => $row['quantity'],
                 ]);
+
+                $matched += $this->allocateHeldPackages($order, $declared);
             }
 
-            $this->recordEvent($order, null, DeliveryOrderStatus::PendingCssdIntake, $submitter, "Order dibuat oleh unit ({$method->label()}).");
+            $note = "Order dibuat oleh unit ({$method->label()}).";
+            if ($matched > 0) {
+                $note .= " {$matched} paket di unit dicocokkan otomatis ke deklarasi (ED terdekat dulu).";
+            }
+
+            $this->recordEvent($order, null, DeliveryOrderStatus::PendingCssdIntake, $submitter, $note);
 
             return $order;
         });
+    }
+
+    /**
+     * Paket yang masih dipegang unit dan bisa dicocokkan ke deklarasi order:
+     * sudah diterima atau sedang dipakai, dan belum ada di order lain yang
+     * masih menunggu pendataan.
+     */
+    public function heldStock(int $unitId): Builder
+    {
+        return Package::query()
+            ->where('origin_unit_id', $unitId)
+            ->whereIn('status', [PackageStatus::InUse, PackageStatus::PickedUp])
+            ->notDeclaredInPendingOrder();
+    }
+
+    /**
+     * Unit cukup mendeklarasikan nama alat/set + jumlah (labelnya sudah terbuang
+     * bersama bungkus steril). Sistem memilih sendiri paket unit yang dikirim:
+     * yang sudah ditandai dipakai dulu, lalu yang kedaluwarsanya paling dekat
+     * (FEFO), lalu yang paling lama di unit. Paket terpilih ditutup saat CSSD
+     * mendata. Jumlah yang melebihi stok di sistem tetap tercatat sebagai
+     * deklarasi biasa (mis. alat yang belum pernah didata).
+     *
+     * @return int jumlah paket yang dicocokkan
+     */
+    private function allocateHeldPackages(DeliveryOrder $order, DeliveryOrderDeclaredItem $declared): int
+    {
+        $ids = $this->heldStock($order->origin_unit_id)
+            ->when(
+                $declared->package_type === PackageType::Set,
+                fn ($q) => $q->where('package_type', PackageType::Set)->where('instrument_set_id', $declared->instrument_set_id),
+                fn ($q) => $q->where('package_type', PackageType::Individual)->where('item_id', $declared->item_id),
+            )
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [PackageStatus::InUse->value])
+            ->orderByRaw('sterilization_expired_at IS NULL')
+            ->orderBy('sterilization_expired_at')
+            ->orderBy('status_changed_at')
+            ->orderBy('id')
+            ->limit($declared->quantity)
+            ->lockForUpdate()
+            ->pluck('id')
+            ->all();
+
+        $order->declaredPackages()->attach($ids);
+
+        return count($ids);
     }
 
     /**

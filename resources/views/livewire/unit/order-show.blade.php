@@ -184,19 +184,23 @@
                         bukan pendataan resmi (itu tetap tugas CSSD).
                     </p>
                     <ul class="mt-3 space-y-1.5 text-sm">
-                        @foreach ($declaredPackages as $package)
-                            <li class="flex items-center justify-between gap-2">
-                                <span class="text-slate-700">{{ $package->displayName() }}</span>
-                                <span class="font-mono text-xs text-slate-400">{{ $package->public_code }}</span>
-                            </li>
-                        @endforeach
                         @foreach ($declaredItems as $declared)
-                            <li class="flex items-center justify-between gap-2">
-                                <span class="text-slate-700">{{ $declared->displayName() }} &times;{{ $declared->quantity }}</span>
-                                <span class="text-xs text-slate-400">katalog</span>
-                            </li>
+                            <li class="text-slate-700">{{ $declared->displayName() }} &times;{{ $declared->quantity }}</li>
                         @endforeach
+                        @if ($declaredItems->isEmpty())
+                            @foreach ($declaredPackages as $package)
+                                <li class="flex items-center justify-between gap-2">
+                                    <span class="text-slate-700">{{ $package->displayName() }}</span>
+                                    <span class="font-mono text-xs text-slate-400">{{ $package->public_code }}</span>
+                                </li>
+                            @endforeach
+                        @endif
                     </ul>
+                    @if ($declaredItems->isNotEmpty() && $declaredPackages->isNotEmpty())
+                        <p class="mt-3 text-xs text-slate-500">
+                            Paket unit yang dicocokkan otomatis: {{ $declaredPackages->pluck('public_code')->join(', ') }}
+                        </p>
+                    @endif
                 </div>
             @endif
 

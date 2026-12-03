@@ -47,20 +47,30 @@
                 @endif
             </div>
             <div class="mt-3 flex flex-wrap gap-2">
-                @foreach ($declaredPackages as $package)
-                    <span class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-sky-200">
-                        <span class="font-medium text-slate-800">{{ $package->displayName() }}</span>
-                        <span class="ml-1 font-mono text-slate-400">{{ $package->public_code }}</span>
-                    </span>
-                @endforeach
                 @foreach ($declaredItems as $declared)
                     <span class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-sky-200">
                         <span class="font-medium text-slate-800">{{ $declared->displayName() }}</span>
                         <span class="ml-1 text-slate-500">&times;{{ $declared->quantity }}</span>
-                        <span class="ml-1 text-slate-400">(katalog)</span>
                     </span>
                 @endforeach
+                @if ($declaredItems->isEmpty())
+                    {{-- Order lama: deklarasi berupa paket yang dipilih satu per satu. --}}
+                    @foreach ($declaredPackages as $package)
+                        <span class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-sky-200">
+                            <span class="font-medium text-slate-800">{{ $package->displayName() }}</span>
+                            <span class="ml-1 font-mono text-slate-400">{{ $package->public_code }}</span>
+                        </span>
+                    @endforeach
+                @endif
             </div>
+            @if ($declaredItems->isNotEmpty() && $declaredPackages->isNotEmpty())
+                <p class="mt-3 text-xs text-sky-800">
+                    Paket di unit yang dicocokkan otomatis (ditutup saat pendataan disimpan):
+                    @foreach ($declaredPackages as $package)
+                        <span class="font-mono">{{ $package->public_code }}</span>@if (! $loop->last), @endif
+                    @endforeach
+                </p>
+            @endif
         </div>
     @endif
 

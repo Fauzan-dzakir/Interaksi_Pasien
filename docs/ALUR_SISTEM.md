@@ -16,7 +16,7 @@ menjalankan, menguji, atau mengembangkan sistem ini paham alurnya tanpa harus be
 |---|---|---|
 | **Unit** | Ruangan/instalasi pemilik alat. Ada dua jenis yang alurnya sedikit berbeda: **IBS** (Instalasi Bedah Sentral / kamar operasi) dan **unit lain** (rawat inap, IGD, ICU, poli). | — |
 | **Order** | Tiket pengiriman alat kotor dari unit ke CSSD. Satu order = satu kali kirim (bisa beberapa box). | `DO-...` |
-| **Deklarasi unit** | Daftar alat yang menurut unit ikut dikirim, diisi saat membuat order: paket yang sudah ditandai dipakai **dan/atau** baris dari katalog (set/alat + jumlah, untuk alat yang belum punya label). Dipakai CSSD sebagai **pembanding** saat pendataan, bukan pengganti pendataan. | — |
+| **Deklarasi unit** | Daftar alat yang menurut unit ikut dikirim, diisi saat membuat order: **nama set/alat + jumlah**. Paket unit yang ikut dipilih otomatis oleh sistem (lihat 4.1a). Dipakai CSSD sebagai **pembanding** saat pendataan, bukan pengganti pendataan. | — |
 | **Cara serah** | Cara alat kotor sampai ke CSSD: **Dijemput CSSD** (selalu untuk IBS) atau **Diantar Petugas Unit**. | — |
 | **Foto bukti** | Foto kondisi alat kotor yang wajib diunggah unit saat membuat order. Fungsinya bukti visual bila ada selisih jumlah atau kerusakan. | — |
 | **CITO** | Penanda order mendesak, wajib diisi jam alat dibutuhkan. CSSD mendahulukan order ini, termasuk menjalankan mesin plasma/EO walau isinya sedikit. Berlaku untuk IBS maupun unit lain. | — |
@@ -70,35 +70,38 @@ Kolom **Status sistem** adalah status paket setelah langkah itu selesai.
 | # | Kejadian fisik | Siapa | Aksi di sistem | Status sistem |
 |---|---|---|---|---|
 | U1 | Paket steril diantar CSSD dan diterima unit | Unit | **Scan Terima** tiap label (serah terima `PU-...` otomatis selesai saat semua paketnya discan), atau menu **Penerimaan** → "Diterima" | `Diterima Unit` |
-| U2 | Kemasan dibuka / alat dipakai untuk tindakan. **Daftarkan sebelum bungkus + label dibuang** (lihat 4.1a). | Unit | Menu **Pendataan Alat di Unit** → scan label, atau centang isi set lalu "Konfirmasi Pemakaian" | `Sedang Dipakai` |
+| U2 | Kemasan dibuka / alat dipakai untuk tindakan. Opsional: scan sebelum bungkus + label dibuang (lihat 4.1a). | Unit | Menu **Pendataan Alat di Unit** → scan label, atau centang isi set lalu "Konfirmasi Pemakaian" | `Sedang Dipakai` |
 | U3 | Alat kotor dikumpulkan. IBS: diletakkan di tempat alat kotor area bedah. | Unit | — | — |
-| U4 | Unit melapor ada alat kotor | Unit | **Buat Order**: cara serah (IBS otomatis dijemput), deklarasi alat (paket dipakai dan/atau katalog), foto bukti (wajib), jumlah box, lokasi, nama pengantar (bila diantar), CITO bila mendesak | Order: `Menunggu Dijemput CSSD` / `Menunggu Diantar ke CSSD` |
+| U4 | Unit melapor ada alat kotor | Unit | **Buat Order**: cara serah (IBS otomatis dijemput), deklarasi alat (nama set/alat + jumlah, paket dipilih otomatis — lihat 4.1a), foto bukti (wajib), jumlah box, lokasi, nama pengantar (bila diantar), CITO bila mendesak | Order: `Menunggu Dijemput CSSD` / `Menunggu Diantar ke CSSD` |
 | U5 | IBS & unit yang minta jemput: menunggu CSSD datang. Unit lain yang mengantar: membawa box ke CSSD. | Unit / CSSD | — | — |
 
-### 4.1a Kenapa pemakaian harus didaftarkan dulu (label ikut terbuang)
+### 4.1a Label ikut terbuang — deklarasi cukup nama + jumlah
 
 Label QR paket menempel di **bungkus steril**. Saat paket dibuka untuk tindakan, bungkus beserta
-labelnya dibuang. Setelah itu alat kotor **tidak punya label lagi** untuk discan. Karena itu
-sistem memakai trik berikut:
+labelnya dibuang. Setelah itu alat kotor **tidak punya label lagi** dan sesama alat yang sama
+(mis. tiga "Set Bedah Minor") tidak bisa dibedakan. Karena itu sistem memakai trik berikut:
 
-1. **Daftarkan pemakaian saat paket dibuka** (langkah U2), selagi labelnya masih ada:
-   menu **Pendataan Alat di Unit** → scan label. Status paket jadi `Sedang Dipakai`.
-   Set yang dipakai sebagian: centang isi set yang dipakai → "Konfirmasi Pemakaian".
-2. Sejak itu identitas paket **sudah tersimpan di sistem**, tidak perlu label fisik lagi.
-   Unit dan CSSD sama-sama bisa memantau paket itu ada di unit mana dan sedang dipakai.
-3. Saat **Buat Order** (U4), unit cukup **memilih paket dari daftar** (nama alat + kode).
-   Daftar hanya berisi paket unit itu yang berstatus `Sedang Dipakai` dan belum ada di order
-   lain yang masih menunggu.
-4. Saat CSSD mendata (K1), paket lama yang dideklarasikan **ditutup** (`Dikirim Balik ke CSSD`)
-   dan alatnya didata sebagai paket baru dengan label baru.
+1. Paket yang sudah diterima unit (`Diterima Unit`) tercatat sebagai **stok unit**. Unit dan CSSD
+   sama-sama bisa memantau paket itu ada di unit mana.
+2. **Opsional:** saat paket dibuka, scan labelnya di **Pendataan Alat di Unit** (status jadi
+   `Sedang Dipakai`), atau centang isi set yang dipakai sebagian. Ini membuat pencatatan
+   lebih tepat, tetapi tidak wajib.
+3. Saat **Buat Order** (U4), unit cukup mengisi **nama set/alat + jumlah**. Di pilihan tampil
+   "stok di unit: N" sebagai bantuan.
+4. Sistem memilih sendiri paket unit yang dianggap ikut dikirim, dengan urutan:
+   1. paket yang sudah ditandai `Sedang Dipakai`;
+   2. lalu yang **tanggal kedaluwarsanya paling dekat** (FEFO — keluar duluan yang ED-nya duluan);
+   3. lalu yang paling lama di unit.
 
-Kalau **lupa scan** sebelum label dibuang:
-- Paket masih bisa ditandai dipakai dari tabel di **Pendataan Alat di Unit**, tanpa scan.
-  Pilih berdasarkan nama alat.
-- Kalau tidak jelas paket yang mana, deklarasikan lewat **baris katalog** di Buat Order
-  (set/alat + jumlah). Catatan: paket lama yang tidak dideklarasikan tidak ikut ditutup
-  otomatis. Paket itu tetap tercatat di unit sampai ditandai dan dikirim di order berikutnya,
-  atau dikoreksi Admin.
+   Paket yang sudah terpilih di order lain yang masih menunggu pendataan tidak diambil lagi.
+5. Saat CSSD mendata (K1), paket-paket terpilih **ditutup** (`Dikirim Balik ke CSSD`) dan alatnya
+   didata sebagai paket baru dengan label baru.
+
+Jumlah yang **melebihi stok di sistem** (mis. alat yang belum pernah didata, atau order pertama
+unit) tetap tercatat sebagai deklarasi; CSSD tetap membuat paket baru sesuai hitungan fisik.
+
+Konsekuensi: paket yang ditutup belum tentu persis tray fisik yang dikirim, tetapi jumlah stok
+unit per jenis alat selalu benar, dan yang ditutup duluan adalah yang paling dekat kedaluwarsa.
 
 ### 4.2 CSSD — Penjemputan & Zona Kotor
 

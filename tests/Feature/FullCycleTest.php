@@ -74,7 +74,6 @@ class FullCycleTest extends TestCase
             ->set('pickup_location_id', 'other')
             ->set('new_location_name', 'OK 3 Gedung A')
             ->set('photos', [UploadedFile::fake()->image('kondisi.jpg')])
-            ->call('addCatalogLine')
             ->set('catalogLines.0.instrument_set_id', (string) $setMinor->id)
             ->set('catalogLines.0.quantity', 2)
             ->call('save')
@@ -216,7 +215,7 @@ class FullCycleTest extends TestCase
             ->set('pickup_location_id', 'other')
             ->set('new_location_name', 'OK 3 Gedung A')
             ->set('photos', [UploadedFile::fake()->image('kondisi2.jpg')])
-            ->set('declaredLines.0.package_id', (string) $first->id)
+            ->set('catalogLines.0.instrument_set_id', (string) $first->instrument_set_id)
             ->call('save')
             ->assertHasNoErrors();
 
@@ -285,7 +284,6 @@ class FullCycleTest extends TestCase
             ->assertSet('handover_method', 'unit_delivery')
             ->set('courier_name', '')
             ->set('photos', [UploadedFile::fake()->image('a.jpg')])
-            ->call('addCatalogLine')
             ->set('catalogLines.0.instrument_set_id', (string) InstrumentSet::first()->id)
             ->call('save')
             ->assertHasErrors('courier_name');
@@ -302,7 +300,7 @@ class FullCycleTest extends TestCase
             ->set('new_location_name', 'OK 1')
             ->set('photos', [UploadedFile::fake()->image('a.jpg')])
             ->call('save')
-            ->assertHasErrors('declaredLines');
+            ->assertHasErrors('catalogLines.0.instrument_set_id');
 
         $this->assertSame(0, DeliveryOrder::count());
     }

@@ -3,14 +3,12 @@
 namespace App\Livewire\Unit;
 
 use App\Enums\HandoverMethod;
-use App\Enums\PackageStatus;
 use App\Enums\PackageType;
 use App\Enums\PickupLocationRequestStatus;
 use App\Enums\UnitType;
 use App\Models\DeliveryOrder;
 use App\Models\InstrumentSet;
 use App\Models\Item;
-use App\Models\Package;
 use App\Models\PickupLocation;
 use App\Models\PickupLocationRequest;
 use App\Services\DeliveryOrderService;
@@ -54,14 +52,9 @@ class OrderCreate extends Component
     public $photos = [];
 
     /**
-     * Paket yang sudah ditandai dipakai dan ikut dikirim balik.
-     *
-     * @var array<int, array{package_id: string}>
-     */
-    public array $declaredLines = [];
-
-    /**
-     * Alat dari katalog yang belum punya paket di sistem.
+     * Deklarasi: nama set/alat + jumlah. Paket mana yang ikut dipilih otomatis
+     * oleh sistem (lihat DeliveryOrderService::allocateHeldPackages), karena
+     * label paket sudah terbuang bersama bungkus sterilnya.
      *
      * @var array<int, array{package_type: string, instrument_set_id: string, item_id: string, quantity: int}>
      */
@@ -76,23 +69,12 @@ class OrderCreate extends Component
             : HandoverMethod::UnitDelivery->value;
         $this->courier_name = auth()->user()->name;
         $this->sent_at = now()->format('Y-m-d\TH:i');
-        $this->addDeclaredLine();
+        $this->addCatalogLine();
     }
 
     private function isIbs(): bool
     {
         return auth()->user()->unit?->type === UnitType::IbsOk;
-    }
-
-    public function addDeclaredLine(): void
-    {
-        $this->declaredLines[] = ['package_id' => ''];
-    }
-
-    public function removeDeclaredLine(int $index): void
-    {
-        unset($this->declaredLines[$index]);
-        $this->declaredLines = array_values($this->declaredLines);
     }
 
     public function addCatalogLine(): void
@@ -159,16 +141,6 @@ class OrderCreate extends Component
             'catalogLines.*.quantity' => 'jumlah',
         ]);
 
-        // Jangan percaya ID kiriman klien mentah-mentah — hanya paket milik unit
-        // ini yang berstatus "sedang dipakai" dan belum ikut order lain yang sah.
-        $submittedIds = array_unique(array_filter(array_column($this->declaredLines, 'package_id')));
-        $declaredPackageIds = $submittedIds === [] ? [] : Package::where('origin_unit_id', $unit->id)
-            ->where('status', PackageStatus::InUse)
-            ->notDeclaredInPendingOrder()
-            ->whereIn('id', $submittedIds)
-            ->pluck('id')
-            ->all();
-
         $declaredItems = collect($this->catalogLines)->map(fn (array $row) => [
             'package_type' => $row['package_type'],
             'instrument_set_id' => $row['package_type'] === PackageType::Set->value ? (int) $row['instrument_set_id'] : null,
@@ -176,8 +148,8 @@ class OrderCreate extends Component
             'quantity' => (int) $row['quantity'],
         ])->all();
 
-        if ($declaredPackageIds === [] && $declaredItems === []) {
-            $this->addError('declaredLines', 'Deklarasikan minimal satu alat yang dikirim — dari paket yang sudah ditandai dipakai, atau dari katalog.');
+        if ($declaredItems === []) {
+            $this->addError('declaredLines', 'Deklarasikan minimal satu set/alat yang dikirim beserta jumlahnya.');
 
             return;
         }
@@ -218,7 +190,7 @@ class OrderCreate extends Component
         }
         $data['photos'] = json_encode($paths);
 
-        $order = $service->create(auth()->user(), $data, $declaredPackageIds, $declaredItems);
+        $order = $service->create(auth()->user(), $data, [], $declaredItems);
 
         $message = $isPickup
             ? "Order {$order->order_number} terkirim. Tim CSSD akan menjemput dan mendata alat di lokasi."
@@ -249,9 +221,13 @@ class OrderCreate extends Component
         return $rules;
     }
 
-    public function render()
+    public function render(DeliveryOrderService $service)
     {
         $unit = auth()->user()->unit;
+
+        // Stok paket yang masih dipegang unit, per set/alat — ditampilkan di pilihan
+        // supaya unit tahu berapa yang tercatat di sistem.
+        $held = $unit ? $service->heldStock($unit->id)->get(['id', 'package_type', 'instrument_set_id', 'item_id']) : collect();
 
         return view('livewire.unit.order-create', [
             'locationOptions' => $unit
@@ -262,15 +238,8 @@ class OrderCreate extends Component
             'isPickup' => $this->handover_method === HandoverMethod::CssdPickup->value,
             'setOptions' => InstrumentSet::active()->orderBy('name')->get(['id', 'code', 'name']),
             'itemOptions' => Item::active()->orderBy('name')->get(['id', 'code', 'name']),
-            // Paket yang sudah ditandai dipakai dan belum ikut order lain yang menunggu pendataan.
-            'heldPackages' => $unit
-                ? Package::where('origin_unit_id', $unit->id)
-                    ->where('status', PackageStatus::InUse)
-                    ->notDeclaredInPendingOrder()
-                    ->with(['instrumentSet.items', 'item', 'usageMarks'])
-                    ->orderByDesc('status_changed_at')
-                    ->get()
-                : collect(),
+            'setStock' => $held->where('package_type', PackageType::Set)->countBy('instrument_set_id'),
+            'itemStock' => $held->where('package_type', PackageType::Individual)->countBy('item_id'),
         ]);
     }
 }
